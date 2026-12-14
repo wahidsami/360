@@ -17,7 +17,7 @@ import { SemanticBrowser } from './accessibility/SemanticBrowser';
 import { SpokenGuidanceBridge } from './accessibility/SpokenGuidanceBridge';
 import { api } from '../services/api';
 import { speechGuidance } from '../accessibility/speechGuidance';
-import { stopTableRowNavigation } from '../accessibility/tableNavigation';
+import { observeTableNavigation, TableNavigationMessages, TableNavigationRegistration } from '../accessibility/tableNavigation';
 
 const API_WS_URL = import.meta.env.VITE_API_URL || '';
 
@@ -86,9 +86,35 @@ export const Layout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const tableNavigationRef = useRef<TableNavigationRegistration | null>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarCloseButtonRef = useRef<HTMLButtonElement>(null);
   const focusNavigationOnOpenRef = useRef(false);
+
+  const tableNavigationMessages: TableNavigationMessages = {
+    rowMode: t('table_row_mode'),
+    rowModeInstructions: t('table_row_mode_instructions'),
+    exploreMode: t('table_explore_mode'),
+    exitExploreMode: t('table_exit_explore_mode'),
+    rowPosition: (position, total, value) => t('table_row_position', { position, total, value }),
+    emptyTable: t('table_empty'),
+    cellValue: (column, value) => t('table_cell_value', { column, value }),
+  };
+
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const registration = observeTableNavigation(main, i18n.language, tableNavigationMessages);
+    tableNavigationRef.current = registration;
+    return () => {
+      registration.cleanup();
+      tableNavigationRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    tableNavigationRef.current?.update(i18n.language, tableNavigationMessages);
+  }, [i18n.language]);
 
   function focusCurrentNavigationLink() {
     const link = document.querySelector<HTMLElement>(
@@ -133,7 +159,6 @@ export const Layout: React.FC = () => {
 
   useEffect(() => {
     setSemanticBrowserOpen(false);
-    stopTableRowNavigation();
   }, [location.pathname]);
 
   useEffect(() => {

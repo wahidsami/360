@@ -530,6 +530,19 @@ html.dark :focus-visible {
   outline-color: #67e8f9;
 }
 
+/* Keep the keyboard focus target visually attached to the complete selected data row. */
+tbody > tr[data-table-navigation-row-focused="true"] > td,
+tbody > tr[data-table-navigation-row-focused="true"] > th {
+  background-color: rgb(8 145 178 / 12%) !important;
+  box-shadow: inset 0 0 0 2px #0e7490;
+}
+
+html.dark tbody > tr[data-table-navigation-row-focused="true"] > td,
+html.dark tbody > tr[data-table-navigation-row-focused="true"] > th {
+  background-color: rgb(34 211 238 / 14%) !important;
+  box-shadow: inset 0 0 0 2px #67e8f9;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

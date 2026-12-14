@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { SemanticBrowser } from './SemanticBrowser';
 import i18n from '../../services/i18n';
 import { syncDocumentLocale } from '../../services/documentLocale';
 import { speechGuidance } from '../../accessibility/speechGuidance';
-import { stopTableRowNavigation } from '../../accessibility/tableNavigation';
+import { observeTableNavigation, stopTableRowNavigation } from '../../accessibility/tableNavigation';
 
 const SemanticBrowserHarness = () => {
   const [open, setOpen] = useState(false);
@@ -25,6 +25,19 @@ const SemanticBrowserHarness = () => {
 const TableSemanticHarness = () => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!rootRef.current) return;
+    const registration = observeTableNavigation(rootRef.current, 'en', {
+      rowMode: 'Row navigation mode.',
+      rowModeInstructions: 'Use arrows to select rows. Enter explores; Escape returns.',
+      exploreMode: 'Row exploration mode.',
+      exitExploreMode: 'Returned to row navigation mode.',
+      rowPosition: (position, total, value) => `Row ${position} of ${total}: ${value}`,
+      emptyTable: 'This table has no available data rows.',
+      cellValue: (column, value) => `${column}: ${value}`,
+    });
+    return registration.cleanup;
+  }, []);
   return (
     <div>
       <button type="button" onClick={() => setOpen(true)}>Open page explorer</button>
@@ -79,12 +92,17 @@ describe('SemanticBrowser', () => {
   it('enters shared row navigation from the discovered table', async () => {
     const user = userEvent.setup();
     render(<TableSemanticHarness />);
+    await user.tab();
+    await user.tab();
+    const rows = document.querySelectorAll<HTMLTableRowElement>('table[aria-label="Client records"] tbody tr');
+    expect(document.activeElement).toBe(rows[0]);
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rows[1]);
     await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
     await user.click(screen.getByRole('button', { name: 'Explore Table Client records' }));
-    const rows = document.querySelectorAll<HTMLTableRowElement>('table[aria-label="Client records"] tbody tr');
     expect(await screen.findByText('Row navigation mode. Use Up Arrow and Down Arrow to select rows. Press Enter to explore a row. In row exploration, use Tab and Shift plus Tab to visit each cell and its controls. Press Escape to return to the selected row.')).not.toBeNull();
-    expect(document.activeElement).toBe(rows[0]);
-    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.activeElement).toBe(rows[1]);
+    await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(rows[1].cells[0]);
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(rows[1]);

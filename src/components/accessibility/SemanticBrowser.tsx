@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Button } from '../ui/UIComponents';
 import { SemanticItem, discoverSemanticItems } from '../../accessibility/semanticDiscovery';
 import { speechGuidance } from '../../accessibility/speechGuidance';
-import { startTableRowNavigation } from '../../accessibility/tableNavigation';
+import { enterTableRowNavigation } from '../../accessibility/tableNavigation';
 
 interface SemanticBrowserProps {
   open: boolean;
@@ -88,7 +88,7 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
       onClose();
       window.requestAnimationFrame(() => {
         if (!item.element.isConnected) return;
-        startTableRowNavigation(item.element, i18n.language, {
+        enterTableRowNavigation(item.element, i18n.language, {
           rowMode: t('table_row_mode'),
           rowModeInstructions: t('table_row_mode_instructions'),
           exploreMode: t('table_explore_mode'),

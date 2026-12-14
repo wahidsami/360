@@ -10,18 +10,24 @@ export interface TableNavigationMessages {
   cellValue: (column: string, value: string) => string;
 }
 
-let activeCleanup: (() => void) | null = null;
-
-export function stopTableRowNavigation() {
-  activeCleanup?.();
+interface TableController {
+  enter: () => void;
+  refresh: () => void;
+  update: (language: string, messages: TableNavigationMessages) => void;
+  cleanup: () => void;
 }
 
+export interface TableNavigationRegistration {
+  update: (language: string, messages: TableNavigationMessages) => void;
+  cleanup: () => void;
+}
+
+const controllers = new Map<HTMLTableElement, TableController>();
 const cleanText = (value: string | null | undefined) => (value || '').replace(/\s+/g, ' ').trim();
 
 function availableRows(table: HTMLTableElement) {
   return Array.from(table.tBodies).flatMap((body) => Array.from(body.rows)).filter((row) =>
-    !row.closest('[hidden], [aria-hidden="true"], [inert]')
-    && row.getAttribute('aria-hidden') !== 'true'
+    isVisibleRow(row)
     && !row.querySelector('[role="status"], [role="alert"]')
     && !(row.cells.length === 1 && row.cells[0].colSpan > 1),
   );
@@ -31,40 +37,26 @@ function rowText(row: HTMLTableRowElement) {
   return Array.from(row.cells).map((cell) => cleanText(cell.innerText || cell.textContent)).filter(Boolean).join(', ');
 }
 
-/** Activates native-table row navigation only when requested from Semantic Browser. */
-export function startTableRowNavigation(
-  table: HTMLTableElement,
-  language: string,
-  messages: TableNavigationMessages,
-) {
-  activeCleanup?.();
-  const rows = availableRows(table);
-  if (!rows.length) {
-    const status = document.createElement('div');
-    status.className = 'sr-only';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.textContent = messages.emptyTable;
-    table.after(status);
-    const timer = window.setTimeout(() => status.remove(), 5000);
-    if (speechGuidance.isSessionActive()) speechGuidance.announce(messages.emptyTable, language);
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      status.remove();
-      if (activeCleanup === cleanup) activeCleanup = null;
-    };
-    activeCleanup = cleanup;
-    return cleanup;
+function isVisibleRow(row: HTMLTableRowElement) {
+  for (let element: HTMLElement | null = row; element; element = element.parentElement) {
+    if (element.matches('[hidden], [aria-hidden="true"], [inert]')) return false;
+    const style = window.getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.contentVisibility === 'hidden') return false;
   }
+  return true;
+}
 
+function createController(table: HTMLTableElement, initialLanguage: string, initialMessages: TableNavigationMessages): TableController {
+  let language = initialLanguage;
+  let messages = initialMessages;
   const description = document.createElement('span');
   const descriptionId = `table-navigation-${Math.random().toString(36).slice(2)}`;
   description.id = descriptionId;
   description.className = 'sr-only';
   description.textContent = messages.rowModeInstructions;
   table.after(description);
-  const previousDescription = table.getAttribute('aria-describedby');
-  table.setAttribute('aria-describedby', [previousDescription, descriptionId].filter(Boolean).join(' '));
+  const previousTableDescription = table.getAttribute('aria-describedby');
+  table.setAttribute('aria-describedby', [previousTableDescription, descriptionId].filter(Boolean).join(' '));
 
   const liveRegion = document.createElement('div');
   liveRegion.className = 'sr-only';
@@ -73,83 +65,138 @@ export function startTableRowNavigation(
   liveRegion.setAttribute('aria-atomic', 'true');
   table.after(liveRegion);
 
-  let selected = rows[0];
+  let rows = availableRows(table);
+  let selected = rows[0] || null;
   let selectedIndex = 0;
   let exploring = false;
-  const rowTabIndices = new Map<HTMLTableRowElement, string | null>();
-  const originalTabIndices = new Map<HTMLElement, string | null>();
-  const addedFocusClasses = new Map<HTMLElement, string[]>();
-  const focusClasses = ['focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-cyan-500', 'focus-visible:outline-offset-[-2px]'];
-  const addFocusIndicator = (element: HTMLElement) => {
-    if (addedFocusClasses.has(element)) return;
-    const added = focusClasses.filter((className) => !element.classList.contains(className));
-    added.forEach((className) => element.classList.add(className));
-    addedFocusClasses.set(element, [...(addedFocusClasses.get(element) || []), ...added]);
-  };
-  const removeFocusIndicator = (element: HTMLElement) => {
-    addedFocusClasses.get(element)?.forEach((className) => element.classList.remove(className));
-    addedFocusClasses.delete(element);
-  };
+  const originalTabIndices = new Map<HTMLTableRowElement, string | null>();
+  const originalRowDescriptions = new Map<HTMLTableRowElement, string | null>();
+  const originalCellTabIndices = new Map<HTMLTableCellElement, string | null>();
+
   const announce = (text: string) => {
     liveRegion.textContent = '';
-    window.requestAnimationFrame(() => { liveRegion.textContent = text; });
+    window.requestAnimationFrame(() => { if (liveRegion.isConnected) liveRegion.textContent = text; });
     if (speechGuidance.isSessionActive()) speechGuidance.announce(text, language);
   };
-  const selectRow = (row: HTMLTableRowElement, focus = true) => {
+  const announceRow = (row: HTMLTableRowElement) => {
     const currentRows = availableRows(table);
-    if (selected !== row && rowTabIndices.has(selected)) {
-      const previousTabIndex = rowTabIndices.get(selected);
-      if (previousTabIndex === null) selected.removeAttribute('tabindex');
-      else selected.setAttribute('tabindex', previousTabIndex!);
-      rowTabIndices.delete(selected);
-      removeFocusIndicator(selected);
+    const index = currentRows.indexOf(row);
+    if (index < 0) return;
+    announce(`${messages.rowMode} ${messages.rowPosition(index + 1, currentRows.length, rowText(row))}`);
+  };
+  const setRowDescription = (row: HTMLTableRowElement, enabled: boolean) => {
+    if (!originalRowDescriptions.has(row)) originalRowDescriptions.set(row, row.getAttribute('aria-describedby'));
+    if (enabled) {
+      const original = originalRowDescriptions.get(row);
+      row.setAttribute('aria-describedby', [original, descriptionId].filter(Boolean).join(' '));
+    } else {
+      const original = originalRowDescriptions.get(row);
+      if (original === null) row.removeAttribute('aria-describedby');
+      else if (original !== undefined) row.setAttribute('aria-describedby', original);
     }
+  };
+  const syncRows = () => {
+    rows = availableRows(table);
+    if (!rows.length) {
+      selected = null;
+      selectedIndex = 0;
+      return;
+    }
+    if (!selected || !rows.includes(selected)) selected = rows[Math.min(selectedIndex, rows.length - 1)];
+    selectedIndex = rows.indexOf(selected);
+    rows.forEach((row) => {
+      if (!originalTabIndices.has(row)) originalTabIndices.set(row, row.getAttribute('tabindex'));
+      row.setAttribute('tabindex', row === selected ? '0' : '-1');
+      setRowDescription(row, row === selected);
+    });
+    for (const oldRow of originalTabIndices.keys()) {
+      if (!rows.includes(oldRow)) setRowDescription(oldRow, false);
+    }
+  };
+  const setSelectedRow = (row: HTMLTableRowElement, focus: boolean) => {
+    const currentRows = availableRows(table);
+    if (!currentRows.includes(row)) return;
     selected = row;
-    selectedIndex = Math.max(0, currentRows.indexOf(row));
-    if (!rowTabIndices.has(row)) rowTabIndices.set(row, row.getAttribute('tabindex'));
-    row.setAttribute('tabindex', '0');
-    addFocusIndicator(row);
+    selectedIndex = currentRows.indexOf(row);
+    syncRows();
     if (focus) row.focus();
-    announce(`${messages.rowMode} ${messages.rowPosition(selectedIndex + 1, currentRows.length, rowText(row))}`);
+  };
+  const columnName = (cell: HTMLTableCellElement) => {
+    const explicitHeaders = cleanText(cell.getAttribute('headers')).split(' ').filter(Boolean)
+      .map((id) => cleanText(document.getElementById(id)?.textContent)).filter(Boolean);
+    if (explicitHeaders.length) return explicitHeaders.join(', ');
+    const headerCells = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead tr:last-child th, th[scope="col"]'));
+    const index = Array.from(cell.parentElement?.children || []).indexOf(cell);
+    return cleanText(headerCells[index]?.innerText || headerCells[index]?.textContent) || `${index + 1}`;
+  };
+  const announceCell = (cell: HTMLTableCellElement) => {
+    announce(messages.cellValue(columnName(cell), cleanText(cell.innerText || cell.textContent)));
   };
   const focusCell = (cell: HTMLTableCellElement) => {
-    if (!originalTabIndices.has(cell)) originalTabIndices.set(cell, cell.getAttribute('tabindex'));
+    if (!originalCellTabIndices.has(cell)) originalCellTabIndices.set(cell, cell.getAttribute('tabindex'));
     cell.setAttribute('tabindex', '0');
-    addFocusIndicator(cell);
     cell.focus();
-    const cells = Array.from(selected.cells);
-    const index = cells.indexOf(cell);
-    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th, th[scope="col"]'));
-    const header = cleanText(headers[index]?.innerText || headers[index]?.textContent) || `${index + 1}`;
-    const value = cleanText(cell.innerText || cell.textContent);
-    announce(messages.cellValue(header, value));
+    announceCell(cell);
   };
-  const restoreCellTabIndices = () => {
-    originalTabIndices.forEach((previous, cell) => {
+  const restoreCells = () => {
+    originalCellTabIndices.forEach((previous, cell) => {
       if (previous === null) cell.removeAttribute('tabindex');
       else cell.setAttribute('tabindex', previous);
-      removeFocusIndicator(cell);
     });
-    originalTabIndices.clear();
+    originalCellTabIndices.clear();
+  };
+  const focusSelectedRow = () => {
+    if (!selected || !selected.isConnected) {
+      announce(messages.emptyTable);
+      return;
+    }
+    const alreadyFocused = document.activeElement === selected;
+    selected.focus();
+    if (alreadyFocused) announceRow(selected);
   };
   const exitExploration = () => {
     if (!exploring) return;
     exploring = false;
-    restoreCellTabIndices();
-    if (selected.isConnected) selected.focus();
+    restoreCells();
+    if (selected?.isConnected) selected.focus();
     announce(messages.exitExploreMode);
   };
-  const explorationStops = () => Array.from(selected.cells).flatMap((cell) => [
+  const explorationStops = () => selected ? Array.from(selected.cells).flatMap((cell) => [
     cell,
     ...Array.from(cell.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
       .filter((control) => !control.closest('[hidden], [aria-hidden="true"], [aria-disabled="true"], [inert]'))
       .filter((control) => !(control instanceof HTMLInputElement && control.type === 'hidden')),
-  ]);
+  ]) : [];
+
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const row = target.closest('tbody tr') as HTMLTableRowElement | null;
+    if (!row || !availableRows(table).includes(row)) return;
+    if (target === row) {
+      if (row !== selected) setSelectedRow(row, false);
+      row.setAttribute('data-table-navigation-row-focused', 'true');
+      announceRow(row);
+    }
+  };
+  const onFocusOut = (event: FocusEvent) => {
+    const target = event.target;
+    if (target instanceof HTMLTableRowElement) {
+      target.removeAttribute('data-table-navigation-row-focused');
+    }
+    const next = event.relatedTarget;
+    if (exploring && selected && !(next instanceof Node && selected.contains(next))) {
+      exploring = false;
+      restoreCells();
+    }
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target;
     if (!(target instanceof HTMLElement) || !table.contains(target)) return;
     const row = target.closest('tbody tr') as HTMLTableRowElement | null;
+
     if (event.key === 'Escape' && exploring && row === selected) {
+      if (target.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"]')) return;
       event.preventDefault();
       event.stopPropagation();
       exitExploration();
@@ -166,70 +213,157 @@ export function startTableRowNavigation(
         if (next instanceof HTMLTableCellElement) focusCell(next);
         else {
           next.focus();
-          const cell = next.closest('td, th') as HTMLTableCellElement | null;
-          if (cell) {
-            const cellIndex = Array.from(selected.cells).indexOf(cell);
-            const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th, th[scope="col"]'));
-            const header = cleanText(headers[cellIndex]?.innerText || headers[cellIndex]?.textContent) || `${cellIndex + 1}`;
-            announce(messages.cellValue(header, cleanText(cell.innerText || cell.textContent)));
-          }
+          const cell = next.closest('td, th');
+          if (cell instanceof HTMLTableCellElement) announceCell(cell);
         }
       }
       return;
     }
-    if (!exploring && target === selected && row === selected) {
+    if (target === selected && row === selected && !exploring) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         const currentRows = availableRows(table);
-        const index = currentRows.indexOf(selected);
+        const index = currentRows.indexOf(selected!);
         const next = currentRows[index + (event.key === 'ArrowDown' ? 1 : -1)];
-        if (next) selectRow(next);
+        if (next) setSelectedRow(next, true);
       } else if (event.key === 'Enter') {
         event.preventDefault();
         exploring = true;
         announce(messages.exploreMode);
-        const firstCell = Array.from(selected.cells).find((cell) => cleanText(cell.innerText || cell.textContent));
+        const firstCell = Array.from(selected!.cells).find((cell) => cleanText(cell.innerText || cell.textContent));
         if (firstCell) focusCell(firstCell);
       }
     }
   };
+  table.addEventListener('focusin', onFocusIn);
+  table.addEventListener('focusout', onFocusOut);
   table.addEventListener('keydown', onKeyDown);
 
-  const observer = new MutationObserver(() => {
-    if (!selected.isConnected) {
-      const currentRows = availableRows(table);
-      if (!currentRows.length) {
+  const refresh = () => {
+    const activeWasInSelected = selected?.contains(document.activeElement) || document.activeElement === document.body;
+    const oldIndex = selectedIndex;
+    const newRows = availableRows(table);
+    if (selected && !newRows.includes(selected)) {
+      selected.removeAttribute('data-table-navigation-row-focused');
+      exploring = false;
+      restoreCells();
+      selected = newRows[Math.min(oldIndex, newRows.length - 1)] || null;
+      selectedIndex = selected ? newRows.indexOf(selected) : 0;
+      syncRows();
+      if (selected && activeWasInSelected) focusSelectedRow();
+      else if (!selected) announce(messages.emptyTable);
+      return;
+    }
+    syncRows();
+  };
+  const observer = new MutationObserver(refresh);
+  observer.observe(table, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'inert'],
+  });
+  syncRows();
+
+  const controller: TableController = {
+    enter: () => {
+      if (exploring) {
         exploring = false;
-        restoreCellTabIndices();
-        announce(messages.emptyTable);
+        restoreCells();
+      }
+      focusSelectedRow();
+    },
+    refresh,
+    update: (nextLanguage, nextMessages) => {
+      language = nextLanguage;
+      messages = nextMessages;
+      description.textContent = messages.rowModeInstructions;
+    },
+    cleanup: () => {
+      table.removeEventListener('focusin', onFocusIn);
+      table.removeEventListener('focusout', onFocusOut);
+      table.removeEventListener('keydown', onKeyDown);
+      observer.disconnect();
+      restoreCells();
+      originalTabIndices.forEach((previous, row) => {
+        if (previous === null) row.removeAttribute('tabindex');
+        else row.setAttribute('tabindex', previous);
+        row.removeAttribute('data-table-navigation-row-focused');
+      });
+      originalRowDescriptions.forEach((previous, row) => {
+        if (previous === null) row.removeAttribute('aria-describedby');
+        else row.setAttribute('aria-describedby', previous);
+      });
+      if (previousTableDescription === null) table.removeAttribute('aria-describedby');
+      else table.setAttribute('aria-describedby', previousTableDescription);
+      description.remove();
+      liveRegion.remove();
+      controllers.delete(table);
+    },
+  };
+  controllers.set(table, controller);
+  return controller;
+}
+
+export function observeTableNavigation(root: HTMLElement, language: string, messages: TableNavigationMessages): TableNavigationRegistration {
+  let activeLanguage = language;
+  let activeMessages = messages;
+  const ownedTables = new Set<HTMLTableElement>();
+  const scan = () => {
+    root.querySelectorAll<HTMLTableElement>('table').forEach((table) => {
+      const existing = controllers.get(table);
+      if (table.closest('[hidden], [aria-hidden="true"], [inert]')) {
+        existing?.refresh();
         return;
       }
-      const replacement = currentRows[Math.min(selectedIndex, currentRows.length - 1)];
-      exploring = false;
-      restoreCellTabIndices();
-      selectRow(replacement, document.activeElement === table || document.activeElement === document.body);
-    } else if (selectedIndex !== availableRows(table).indexOf(selected)) {
-      selectedIndex = availableRows(table).indexOf(selected);
-    }
-  });
-  observer.observe(table, { childList: true, subtree: true });
-
-  const cleanup = () => {
-    table.removeEventListener('keydown', onKeyDown);
-    observer.disconnect();
-    restoreCellTabIndices();
-    rowTabIndices.forEach((previous, row) => {
-      if (previous === null) row.removeAttribute('tabindex');
-      else row.setAttribute('tabindex', previous);
-      removeFocusIndicator(row);
+      ownedTables.add(table);
+      const controller = existing || createController(table, activeLanguage, activeMessages);
+      controller.refresh();
     });
-    if (previousDescription === null) table.removeAttribute('aria-describedby');
-    else table.setAttribute('aria-describedby', previousDescription);
-    description.remove();
-    liveRegion.remove();
-    if (activeCleanup === cleanup) activeCleanup = null;
+    ownedTables.forEach((table) => {
+      if (!table.isConnected || !root.contains(table)) {
+        controllers.get(table)?.cleanup();
+        ownedTables.delete(table);
+      }
+    });
   };
-  activeCleanup = cleanup;
-  selectRow(selected);
-  return cleanup;
+  scan();
+  const observer = new MutationObserver(scan);
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'inert'],
+  });
+  return {
+    update: (nextLanguage, nextMessages) => {
+      activeLanguage = nextLanguage;
+      activeMessages = nextMessages;
+      ownedTables.forEach((table) => controllers.get(table)?.update(nextLanguage, nextMessages));
+    },
+    cleanup: () => {
+      observer.disconnect();
+      ownedTables.forEach((table) => controllers.get(table)?.cleanup());
+      ownedTables.clear();
+    },
+  };
+}
+
+/** Focuses the same shared roving row entry point used by normal Tab navigation. */
+export function enterTableRowNavigation(table: HTMLTableElement, language: string, messages: TableNavigationMessages) {
+  const controller = controllers.get(table) || createController(table, language, messages);
+  controller.update(language, messages);
+  controller.enter();
+}
+
+/** Test and standalone entry: installs the shared controller and enters its row stop. */
+export function startTableRowNavigation(table: HTMLTableElement, language: string, messages: TableNavigationMessages) {
+  const controller = controllers.get(table) || createController(table, language, messages);
+  controller.update(language, messages);
+  controller.enter();
+  return controller.cleanup;
+}
+
+export function stopTableRowNavigation() {
+  Array.from(controllers.values()).forEach((controller) => controller.cleanup());
 }

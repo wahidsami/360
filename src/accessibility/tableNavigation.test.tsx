@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { speechGuidance } from './speechGuidance';
-import { startTableRowNavigation, stopTableRowNavigation, TableNavigationMessages } from './tableNavigation';
+import { observeTableNavigation, startTableRowNavigation, stopTableRowNavigation, TableNavigationMessages } from './tableNavigation';
 
 const messages: TableNavigationMessages = {
   rowMode: 'Row navigation mode.',
@@ -27,6 +27,59 @@ afterEach(() => {
 });
 
 describe('shared native table row navigation', () => {
+  it('enters from ordinary Tab navigation and keeps the complete selected row highlighted through the owner sequence', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<><button type="button">Before table</button><TableFixture /></>);
+    const table = screen.getByRole('table', { name: 'Records' }) as HTMLTableElement;
+    const registration = observeTableNavigation(container, 'en', messages);
+    const rows = table.querySelectorAll('tbody tr');
+
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Before table' }));
+    await user.tab();
+    expect(document.activeElement).toBe(rows[0]);
+    expect(rows[0].getAttribute('data-table-navigation-row-focused')).toBe('true');
+    expect(rows[1].hasAttribute('data-table-navigation-row-focused')).toBe(false);
+
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rows[1]);
+    expect(rows[0].hasAttribute('data-table-navigation-row-focused')).toBe(false);
+    expect(rows[1].getAttribute('data-table-navigation-row-focused')).toBe('true');
+    await user.keyboard('{ArrowUp}{Enter}');
+    expect(document.activeElement).toBe(rows[0].cells[0]);
+    await user.keyboard('{Tab}{Tab}{Tab}');
+    expect(screen.getByRole('button', { name: 'Open Alpha' })).toBe(document.activeElement);
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(rows[0].cells[2]);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(rows[0]);
+    expect(rows[0].getAttribute('data-table-navigation-row-focused')).toBe('true');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.activeElement).toBe(rows[1].cells[0]);
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open Alpha' }));
+    registration.cleanup();
+  });
+
+  it('installs the same roving entry behavior across thirteen data tables', () => {
+    const { container } = render(<main>{Array.from({ length: 13 }, (_, index) => (
+      <table key={index} aria-label={`Data table ${index + 1}`}>
+        <thead><tr><th scope="col">Name</th><th scope="col">Status</th></tr></thead>
+        <tbody><tr><td>Record {index + 1}</td><td>Active</td></tr><tr><td>Other record</td><td>Inactive</td></tr></tbody>
+      </table>
+    ))}</main>);
+    const registration = observeTableNavigation(container, 'en', messages);
+    const tables = screen.getAllByRole('table');
+    expect(tables).toHaveLength(13);
+    tables.forEach((table) => {
+      const rows = table.querySelectorAll('tbody tr');
+      expect(rows[0].getAttribute('tabindex')).toBe('0');
+      expect(rows[1].getAttribute('tabindex')).toBe('-1');
+    });
+    registration.cleanup();
+  });
+
   it('enters row navigation, selects rows, explores static cells and actions, and escapes to the same row', async () => {
     const user = userEvent.setup();
     render(<TableFixture />);
@@ -39,8 +92,7 @@ describe('shared native table row navigation', () => {
 
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(rows[1]);
-    expect(rows[0].hasAttribute('tabindex')).toBe(false);
-    expect(rows[1].className).toContain('focus-visible:outline');
+    expect(rows[0].getAttribute('tabindex')).toBe('-1');
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Row 2 of 2: Beta, Active, Open Beta'));
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(rows[1].querySelector('td'));
@@ -96,7 +148,7 @@ describe('shared native table row navigation', () => {
     const { rerender } = render(<TableFixture rows={[]} />);
     const table = screen.getByRole('table') as HTMLTableElement;
     startTableRowNavigation(table, 'en', messages);
-    expect(screen.getByRole('status').textContent).toBe(messages.emptyTable);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(messages.emptyTable));
     stopTableRowNavigation();
 
     rerender(<TableFixture rows={['Alpha', 'Beta']} />);
