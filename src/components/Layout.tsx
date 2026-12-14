@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import {
-  LayoutDashboard, Users, Briefcase, FileText, ShieldCheck,
+  LayoutDashboard, Users, Briefcase, FileText, ShieldCheck, Accessibility,
   Settings, Bell, Search, LogOut, Menu, X, ChevronRight, Globe, ClipboardList, Calendar, History
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -341,6 +341,7 @@ export const Layout: React.FC = () => {
   const adminManagementItems: Array<{ to: string; icon: any; label: string }> = [];
   if (user?.role === Role.SUPER_ADMIN) {
     adminManagementItems.push({ to: '/app/admin/users', icon: ShieldCheck, label: t('admin') });
+    adminManagementItems.push({ to: '/app/admin/report-templates', icon: Accessibility, label: t('accessibility_tool') });
   }
 
   return (
