@@ -573,6 +573,7 @@ export const Layout: React.FC = () => {
         pageRoot={mainRef.current}
         onClose={() => setSemanticBrowserOpen(false)}
         onReturnToNavigation={returnToNavigation}
+        routeKey={`${location.pathname}${location.search}`}
       />
       <SpokenGuidanceBridge language={i18n.language} />
     </div>

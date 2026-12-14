@@ -3,16 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Button } from '../ui/UIComponents';
 import { SemanticItem, discoverSemanticItems } from '../../accessibility/semanticDiscovery';
 import { speechGuidance } from '../../accessibility/speechGuidance';
-import { enterTableRowNavigation } from '../../accessibility/tableNavigation';
+import { enterTableRowNavigation, moveTableNavigationSelection, readTableNavigationSelection } from '../../accessibility/tableNavigation';
 import { accessibilityPreferences } from '../../accessibility/accessibilityPreferences';
 import { saveAccessibilityPreferences } from '../../accessibility/accessibilityPreferencePersistence';
+import { VoiceCommand, normalizeVoiceText } from '../../accessibility/speechCommands';
 import toast from 'react-hot-toast';
+import { PushToTalkControl } from './PushToTalkControl';
+import { LocalSpeechRecognitionFactory } from '../../accessibility/localSpeechRecognition';
 
 interface SemanticBrowserProps {
   open: boolean;
   pageRoot: HTMLElement | null;
   onClose: () => void;
   onReturnToNavigation: () => void;
+  routeKey: string;
+  recognitionFactory?: LocalSpeechRecognitionFactory;
 }
 
 interface BrowsingScope {
@@ -37,6 +42,8 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
   pageRoot,
   onClose,
   onReturnToNavigation,
+  routeKey,
+  recognitionFactory,
 }) => {
   const { t, i18n } = useTranslation();
   const [scopeStack, setScopeStack] = useState<BrowsingScope[]>([]);
@@ -89,10 +96,11 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
 
   const enterScope = (item: SemanticItem) => {
     if (item.kind === 'table' && item.element instanceof HTMLTableElement) {
+      const table = item.element;
       onClose();
       window.requestAnimationFrame(() => {
-        if (!item.element.isConnected) return;
-        enterTableRowNavigation(item.element, i18n.language, {
+        if (!table.isConnected) return;
+        enterTableRowNavigation(table, i18n.language, {
           rowMode: t('table_row_mode'),
           rowModeInstructions: t('table_row_mode_instructions'),
           exploreMode: t('table_explore_mode'),
@@ -170,6 +178,98 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
     window.requestAnimationFrame(onReturnToNavigation);
   };
 
+  const readItemsAloud = (label: string, semanticItems: SemanticItem[]) => {
+    const selectedItems = (detailedReading ? semanticItems : semanticItems.slice(0, 8)).slice(0, 40);
+    const content = selectedItems.map((item) => {
+      const detail = formatDetails(item, t);
+      return `${t(`semantic_kind_${item.kind}`)}: ${item.label}${detail ? `. ${detail}` : ''}`;
+    });
+    const text = [label, ...content].filter(Boolean).join('. ');
+    if (!text) return false;
+    speechGuidance.read(text, i18n.language);
+    return true;
+  };
+
+  const executeVoiceCommand = (command: VoiceCommand) => {
+    const allPageItems = pageRoot ? discoverSemanticItems(pageRoot) : [];
+    const pageHeading = allPageItems.find((item) => item.kind === 'heading' && item.element.tagName === 'H1')?.label || t('semantic_page_root');
+    const result = (success: boolean, message: string) => ({ success, message });
+    switch (command.type) {
+      case 'whereAmI': {
+        const context = scope?.label || pageHeading;
+        speechGuidance.read(context, i18n.language);
+        return result(true, t('ptt_command_done'));
+      }
+      case 'readPage':
+        return result(readItemsAloud(pageHeading, allPageItems), t('ptt_command_done'));
+      case 'readSection': {
+        const focusedSection = document.activeElement instanceof HTMLElement
+          ? document.activeElement.closest<HTMLElement>('section, article, [data-semantic="card"]')
+          : null;
+        const activeSection = focusedSection && pageRoot?.contains(focusedSection) ? focusedSection : null;
+        const section = scope?.element || activeSection || allPageItems.find((item) => item.kind === 'section' || item.kind === 'card')?.element;
+        if (!section) return result(false, t('ptt_no_section'));
+        const sectionItems = discoverSemanticItems(section, false);
+        return result(readItemsAloud(scope?.label || section.getAttribute('aria-label') || t('semantic_kind_section'), sectionItems), t('ptt_command_done'));
+      }
+      case 'listSections': {
+        const sections = allPageItems.filter((item) => item.kind === 'section' || item.kind === 'card');
+        if (!sections.length) return result(false, t('ptt_no_sections'));
+        speechGuidance.read(`${t('ptt_sections_available')}: ${sections.map((item) => item.label).join('. ')}`, i18n.language);
+        return result(true, t('ptt_command_done'));
+      }
+      case 'openSection': {
+        const query = normalizeVoiceText(command.name);
+        const item = allPageItems.find((candidate) => candidate.canEnter && (
+          normalizeVoiceText(candidate.label).includes(query) || query.includes(normalizeVoiceText(candidate.label))
+        ));
+        if (!item) return result(false, t('ptt_section_not_found'));
+        enterScope(item);
+        speechGuidance.read(`${t('semantic_enter')} ${item.label}`, i18n.language);
+        return result(true, t('ptt_command_done'));
+      }
+      case 'previousSection':
+        if (!scopeStack.length) return result(false, t('ptt_already_at_page'));
+        setScopeStack((current) => current.slice(0, -1));
+        speechGuidance.read(t('semantic_previous_context'), i18n.language);
+        return result(true, t('ptt_command_done'));
+      case 'readTable': {
+        const activeTable = document.activeElement instanceof HTMLElement ? document.activeElement.closest('table') : null;
+        const table = activeTable && pageRoot?.contains(activeTable) ? activeTable : pageRoot?.querySelector('table');
+        if (!(table instanceof HTMLTableElement)) return result(false, t('ptt_no_table'));
+        const selectedRow = document.activeElement instanceof HTMLTableRowElement
+          ? document.activeElement
+          : table.querySelector<HTMLTableRowElement>('[data-table-navigation-row-focused="true"]') || undefined;
+        const rowText = readTableNavigationSelection(table, selectedRow, false);
+        if (rowText) speechGuidance.read(rowText, i18n.language);
+        else {
+          const tableItem = allPageItems.find((item) => item.element === table);
+          const details = tableItem?.details?.type === 'table' ? formatDetails(tableItem, t) : '';
+          speechGuidance.read(`${table.getAttribute('aria-label') || t('semantic_kind_table')}. ${details}`, i18n.language);
+        }
+        return result(true, t('ptt_command_done'));
+      }
+      case 'nextRow':
+      case 'previousRow': {
+        const activeTable = document.activeElement instanceof HTMLElement ? document.activeElement.closest('table') : null;
+        const table = activeTable && pageRoot?.contains(activeTable) ? activeTable : pageRoot?.querySelector('table');
+        if (!(table instanceof HTMLTableElement)) return result(false, t('ptt_no_table'));
+        const rowText = moveTableNavigationSelection(table, command.type === 'nextRow' ? 1 : -1, false);
+        if (!rowText) return result(false, t('ptt_no_table_rows'));
+        speechGuidance.read(rowText, i18n.language);
+        return result(true, t('ptt_command_done'));
+      }
+      case 'stopSpeech':
+        speechGuidance.stop();
+        return result(true, t('ptt_stopped'));
+      case 'confirmationRequired':
+        return result(false, t('ptt_confirmation_required'));
+      case 'unknown':
+      default:
+        return result(false, t('ptt_unrecognized'));
+    }
+  };
+
   return (
     <Modal isOpen={open} onClose={onClose} title={t('semantic_browser_title')} maxWidth="max-w-3xl">
       <div data-semantic-browser className="space-y-4">
@@ -205,6 +305,14 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
             {t('speech_detailed_mode')}
           </label>
         </div>
+        <PushToTalkControl
+          enabled={preferenceSnapshot.preferences.pushToTalkEnabled}
+          globalSpeechEnabled={speechState.enabled}
+          language={i18n.language}
+          routeKey={routeKey}
+          onCommand={executeVoiceCommand}
+          recognitionFactory={recognitionFactory}
+        />
         {!speechState.supported && <p role="status">{t('speech_unsupported')}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {scopeStack.length > 0 && (

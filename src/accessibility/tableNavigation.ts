@@ -12,6 +12,8 @@ export interface TableNavigationMessages {
 
 interface TableController {
   enter: () => void;
+  readSelection: (row?: HTMLTableRowElement, announce?: boolean) => string | null;
+  moveSelection: (direction: -1 | 1, announce?: boolean) => string | null;
   refresh: () => void;
   update: (language: string, messages: TableNavigationMessages) => void;
   cleanup: () => void;
@@ -273,6 +275,23 @@ function createController(table: HTMLTableElement, initialLanguage: string, init
       }
       focusSelectedRow();
     },
+    readSelection: (row, shouldAnnounce = true) => {
+      syncRows();
+      if (row && rows.includes(row)) setSelectedRow(row, false);
+      if (!selected) return null;
+      if (shouldAnnounce) announceRow(selected);
+      return rowText(selected);
+    },
+    moveSelection: (direction, shouldAnnounce = true) => {
+      const currentRows = availableRows(table);
+      syncRows();
+      if (!currentRows.length || !selected) return null;
+      const next = currentRows[currentRows.indexOf(selected) + direction];
+      if (!next) return null;
+      setSelectedRow(next, false);
+      if (shouldAnnounce && selected) announceRow(selected);
+      return selected ? rowText(selected) : null;
+    },
     refresh,
     update: (nextLanguage, nextMessages) => {
       language = nextLanguage;
@@ -354,6 +373,15 @@ export function enterTableRowNavigation(table: HTMLTableElement, language: strin
   const controller = controllers.get(table) || createController(table, language, messages);
   controller.update(language, messages);
   controller.enter();
+}
+
+/** Reads or moves the selection owned by the shared universal table controller. */
+export function readTableNavigationSelection(table: HTMLTableElement, row?: HTMLTableRowElement, announce = true) {
+  return controllers.get(table)?.readSelection(row, announce) || null;
+}
+
+export function moveTableNavigationSelection(table: HTMLTableElement, direction: -1 | 1, announce = true) {
+  return controllers.get(table)?.moveSelection(direction, announce) || null;
 }
 
 /** Test and standalone entry: installs the shared controller and enters its row stop. */

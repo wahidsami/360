@@ -33,6 +33,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     type?: 'button' | 'submit' | 'reset';
     disabled?: boolean;
     title?: string;
+    onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+    onPointerUp?: React.PointerEventHandler<HTMLButtonElement>;
+    onPointerCancel?: React.PointerEventHandler<HTMLButtonElement>;
+    onLostPointerCapture?: React.PointerEventHandler<HTMLButtonElement>;
+    onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
+    onKeyUp?: React.KeyboardEventHandler<HTMLButtonElement>;
+    onBlur?: React.FocusEventHandler<HTMLButtonElement>;
 }
 
 export const Button = ({ children, variant = 'primary', size = 'md', className = '', ...props }: ButtonProps) => {

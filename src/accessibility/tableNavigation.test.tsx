@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { speechGuidance } from './speechGuidance';
-import { observeTableNavigation, startTableRowNavigation, stopTableRowNavigation, TableNavigationMessages } from './tableNavigation';
+import { observeTableNavigation, startTableRowNavigation, stopTableRowNavigation, TableNavigationMessages, moveTableNavigationSelection, readTableNavigationSelection } from './tableNavigation';
 
 const messages: TableNavigationMessages = {
   rowMode: 'Row navigation mode.',
@@ -142,6 +142,17 @@ describe('shared native table row navigation', () => {
     await userEvent.setup().keyboard('{Enter}');
     expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en', 'normal', undefined, 'tableExploration');
     expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en', 'normal', undefined, 'tableExploration');
+  });
+
+  it('lets voice commands read and move the universal table selection without a second table model', () => {
+    render(<TableFixture rows={['Alpha', 'Beta']} />);
+    const table = screen.getByRole('table') as HTMLTableElement;
+    const cleanup = startTableRowNavigation(table, 'en', messages);
+    expect(readTableNavigationSelection(table, undefined, false)).toBe('Alpha, Active, Open Alpha');
+    expect(moveTableNavigationSelection(table, 1, false)).toBe('Beta, Active, Open Beta');
+    expect(readTableNavigationSelection(table, undefined, false)).toBe('Beta, Active, Open Beta');
+    expect(moveTableNavigationSelection(table, 1, false)).toBeNull();
+    cleanup();
   });
 
   it('handles empty tables and keeps focus safe when the selected row is deleted or rows are inserted', async () => {

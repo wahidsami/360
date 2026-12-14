@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SemanticBrowser } from './SemanticBrowser';
@@ -7,9 +7,10 @@ import i18n from '../../services/i18n';
 import { syncDocumentLocale } from '../../services/documentLocale';
 import { speechGuidance } from '../../accessibility/speechGuidance';
 import { accessibilityPreferences, DEFAULT_ACCESSIBILITY_PREFERENCES } from '../../accessibility/accessibilityPreferences';
+import { LocalSpeechRecognition, LocalSpeechRecognitionFactory } from '../../accessibility/localSpeechRecognition';
 import { observeTableNavigation, stopTableRowNavigation } from '../../accessibility/tableNavigation';
 
-const SemanticBrowserHarness = () => {
+const SemanticBrowserHarness = ({ recognitionFactory }: { recognitionFactory?: LocalSpeechRecognitionFactory } = {}) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   return (
@@ -18,10 +19,26 @@ const SemanticBrowserHarness = () => {
       <main ref={rootRef} aria-label="Client workspace">
         <section data-semantic="card"><h2>Client overview</h2><p>Three active projects</p><button type="button">View projects</button></section>
       </main>
-      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} />
+      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} routeKey="/app/clients" recognitionFactory={recognitionFactory} />
     </div>
   );
 };
+
+class FakeLocalRecognition extends EventTarget implements LocalSpeechRecognition {
+  lang = '';
+  continuous = false;
+  interimResults = false;
+  maxAlternatives = 1;
+  processLocally = true;
+  onstart: (() => void) | null = null;
+  onresult: ((event: any) => void) | null = null;
+  onerror: ((event: any) => void) | null = null;
+  onend: (() => void) | null = null;
+  start = vi.fn();
+  stop = vi.fn();
+  abort = vi.fn();
+  emit(text: string) { this.onresult?.({ results: [[{ transcript: text }]] } as any); }
+}
 
 const TableSemanticHarness = () => {
   const [open, setOpen] = useState(false);
@@ -45,7 +62,7 @@ const TableSemanticHarness = () => {
       <main ref={rootRef} aria-label="Client workspace">
         <table aria-label="Client records"><thead><tr><th scope="col">Client</th><th scope="col">Status</th></tr></thead><tbody><tr><td>Acme</td><td>Active</td></tr><tr><td>Beta</td><td>Inactive</td></tr></tbody></table>
       </main>
-      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} />
+      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} routeKey="/app/clients" />
     </div>
   );
 };
@@ -153,6 +170,31 @@ describe('SemanticBrowser', () => {
     } finally {
       readSpy.mockRestore();
       stateSpy.mockRestore();
+      accessibilityPreferences.reset();
+    }
+  });
+
+  it('opens a named section from a recognized Push-to-Talk command using semantic discovery', async () => {
+    const recognition = new FakeLocalRecognition();
+    const recognitionFactory: LocalSpeechRecognitionFactory = () => recognition;
+    accessibilityPreferences.setPreferences({
+      ...DEFAULT_ACCESSIBILITY_PREFERENCES,
+      spokenGuidanceEnabled: true,
+      pushToTalkEnabled: true,
+    }, true);
+    const user = userEvent.setup();
+    try {
+      render(
+        <SemanticBrowserHarness recognitionFactory={recognitionFactory} />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+      const ptt = await screen.findByRole('button', { name: 'Hold or press to speak a command' });
+      fireEvent.click(ptt);
+      expect(recognition.lang).toBe('en-US');
+      act(() => recognition.emit('Open Client overview'));
+      expect(await screen.findByText('Recognized command: Open Client overview')).not.toBeNull();
+      expect(await screen.findByRole('heading', { level: 4, name: /Client overview/ })).not.toBeNull();
+    } finally {
       accessibilityPreferences.reset();
     }
   });
