@@ -14,6 +14,7 @@ interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const GlassCard = ({ children, className = '', title, ...props }: GlassCardProps) => (
     <div
+        data-semantic="card"
         className={`glass-card card shadow-sm dark:shadow-none p-6 transition-all duration-300 hover:shadow-xl dark:hover:shadow-cyan-500/5 hover:-translate-y-1 ${className}`}
         {...props}
     >
@@ -181,7 +182,7 @@ interface KpiCardProps {
 }
 
 export const KpiCard = ({ label, value, trend, trendUp, icon, compact = false, className = '', helperText }: KpiCardProps) => (
-    <div className={`group relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/50 shadow-sm hover:shadow-xl dark:hover:shadow-cyan-500/5 transition-all duration-300 hover:-translate-y-1 ${className}`}>
+    <div data-semantic="card" className={`group relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/50 shadow-sm hover:shadow-xl dark:hover:shadow-cyan-500/5 transition-all duration-300 hover:-translate-y-1 ${className}`}>
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-50/40 via-transparent to-blue-50/20 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
 
         <div className={`relative z-10 ${compact ? 'p-4 md:p-5' : 'p-6'}`}>

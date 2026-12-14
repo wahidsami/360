@@ -13,6 +13,7 @@ import { SearchResults } from './SearchResults';
 import { NotificationsDrawer } from './NotificationsDrawer';
 import { OnboardingWizard } from './OnboardingWizard';
 import { ChangelogModal } from './ChangelogModal';
+import { SemanticBrowser } from './accessibility/SemanticBrowser';
 import { api } from '../services/api';
 
 const API_WS_URL = import.meta.env.VITE_API_URL || '';
@@ -78,6 +79,7 @@ export const Layout: React.FC = () => {
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [semanticBrowserOpen, setSemanticBrowserOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -124,6 +126,10 @@ export const Layout: React.FC = () => {
       }
     });
     return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setSemanticBrowserOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -470,6 +476,13 @@ export const Layout: React.FC = () => {
           <div className="w-full px-6 py-6 space-y-8 animate-in fade-in duration-500">
             <button
               type="button"
+              onClick={() => setSemanticBrowserOpen(true)}
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-cyan-700 focus:px-4 focus:py-3 focus:font-bold focus:text-white focus:shadow-lg rtl:focus:left-auto rtl:focus:right-4"
+            >
+              {t('semantic_browse')}
+            </button>
+            <button
+              type="button"
               onClick={returnToNavigation}
               className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-cyan-700 focus:px-4 focus:py-3 focus:font-bold focus:text-white focus:shadow-lg rtl:focus:left-auto rtl:focus:right-4"
             >
@@ -485,6 +498,13 @@ export const Layout: React.FC = () => {
       <NotificationsDrawer
         open={notificationDrawerOpen}
         onClose={() => { setNotificationDrawerOpen(false); loadNotificationCount(); }}
+      />
+      <SemanticBrowser
+        key={location.pathname}
+        open={semanticBrowserOpen}
+        pageRoot={mainRef.current}
+        onClose={() => setSemanticBrowserOpen(false)}
+        onReturnToNavigation={returnToNavigation}
       />
     </div>
   );

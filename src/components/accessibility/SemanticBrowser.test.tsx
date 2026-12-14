@@ -1,0 +1,78 @@
+import React, { useRef, useState } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { SemanticBrowser } from './SemanticBrowser';
+import i18n from '../../services/i18n';
+import { syncDocumentLocale } from '../../services/documentLocale';
+
+const SemanticBrowserHarness = () => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>Open page explorer</button>
+      <main ref={rootRef} aria-label="Client workspace">
+        <section data-semantic="card"><h2>Client overview</h2><p>Three active projects</p><button type="button">View projects</button></section>
+      </main>
+      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} />
+    </div>
+  );
+};
+
+describe('SemanticBrowser', () => {
+  it('enters a section, returns to the prior context, and focuses a live element', async () => {
+    const user = userEvent.setup();
+    render(<SemanticBrowserHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Explore this page' })).not.toBeNull();
+    const enterCard = screen.getByRole('button', { name: 'Explore Card or summary Client overview' });
+    enterCard.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { level: 4, name: 'Client overview' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'View projects' })).not.toBeNull();
+
+    const previousContext = screen.getByRole('button', { name: 'Previous browsing context' });
+    previousContext.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: 'Explore Card or summary Client overview' })).not.toBeNull();
+    const focusCard = screen.getByRole('button', { name: 'Focus on page Card or summary Client overview' });
+    focusCard.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-semantic="card"]')));
+  });
+
+  it('refreshes discovery when page content changes while the browser is open', async () => {
+    const user = userEvent.setup();
+    render(<SemanticBrowserHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+    const pageRoot = document.querySelector<HTMLElement>('main');
+    const pageSection = pageRoot?.querySelector('section');
+    expect(pageSection).not.toBeNull();
+
+    act(() => {
+      const action = document.createElement('button');
+      action.textContent = 'Archive client';
+      pageSection?.append(action);
+    });
+
+    expect(await screen.findByText('Button: Archive client')).not.toBeNull();
+  });
+
+  it('localizes browsing controls in Arabic and preserves RTL document direction', async () => {
+    await i18n.changeLanguage('ar');
+    syncDocumentLocale(i18n.language);
+    const user = userEvent.setup();
+    try {
+      render(<SemanticBrowserHarness />);
+      await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+      expect(await screen.findByRole('dialog', { name: 'استكشاف هذه الصفحة' })).not.toBeNull();
+      expect(screen.getByText('بطاقة أو ملخص: Client overview')).not.toBeNull();
+      expect(document.documentElement.dir).toBe('rtl');
+    } finally {
+      await i18n.changeLanguage('en');
+      syncDocumentLocale('en');
+    }
+  });
+});

@@ -57,6 +57,9 @@ describe('application navigation accessibility', () => {
     const projectsHeading = await screen.findByRole('heading', { level: 1, name: 'Projects' });
     await waitFor(() => expect(document.activeElement).toBe(projectsHeading));
     expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('page');
+    await user.click(screen.getByRole('button', { name: 'Explore page structure' }));
+    expect(await screen.findByRole('dialog', { name: 'Explore this page' })).not.toBeNull();
+    expect(screen.getByText('Heading: Projects')).not.toBeNull();
   });
 
   it.each([
