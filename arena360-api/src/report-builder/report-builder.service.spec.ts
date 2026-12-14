@@ -13,14 +13,16 @@ describe('ReportBuilderService', () => {
   const prisma = {
     projectReport: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
+    projectReportEntryMedia: { findFirst: jest.fn() },
     projectReportEntry: {
       count: jest.fn(),
     },
   } as any;
 
-  const storage = {} as any;
+  const storage = { getObjectStream: jest.fn() } as any;
   const config = {
     get: jest.fn(),
   } as any;
@@ -74,6 +76,63 @@ describe('ReportBuilderService', () => {
       data: expect.objectContaining({ userNotes: 'Context from the user' }),
     }));
     expect(prisma.projectReport.update.mock.calls[0][0].data).not.toHaveProperty('description');
+  });
+
+  it('uses a stable authenticated application URL for evidence in report preview data', async () => {
+    jest.spyOn(service as any, 'ensureProjectReportAccess').mockResolvedValue({ id: 'report-1' });
+    config.get.mockImplementation((key: string) => key === 'FRONTEND_URL' ? 'https://arena.example' : undefined);
+    storage.getSignedUrl = jest.fn().mockResolvedValue('https://storage.example/temporary?expires=3600');
+    prisma.projectReport.findFirst.mockResolvedValue({
+      id: 'report-1', client: null, project: { id: 'project-1', name: 'Project' }, template: {}, templateVersion: {}, performedBy: {},
+      entries: [{ id: 'entry-1', media: [{ id: 'media-1', fileAsset: { storageKey: 'private/key', filename: 'evidence.png' } }] }],
+    });
+    const preview = await (service as any).buildProjectReportPreviewData('report-1', user);
+    expect(preview.entries[0].media[0].evidenceUrl).toBe('https://arena.example/#/app/evidence/media-1');
+    expect(preview.entries[0].media[0].fileAsset.filename).toBe('evidence.png');
+  });
+
+  it('renders stable evidence links and retains the original evidence filename in report HTML', () => {
+    const html = (service as any).renderReportHtml({
+      report: { title: 'Report', client: { name: 'Client' }, project: { name: 'Project' }, performedBy: { name: 'Auditor' }, templateVersion: { schemaJson: {} }, createdAt: new Date('2026-01-01'), summaryJson: {} },
+      entries: [{ issueTitle: 'Finding', issueDescription: 'Details', serviceName: '', category: '', subcategory: '', pageUrl: '', severity: 'LOW', status: 'OPEN', rowDataJson: {}, media: [{ mediaType: 'IMAGE', evidenceUrl: 'https://arena.example/#/app/evidence/media-1', signedUrl: 'https://storage.example/expired', fileAsset: { filename: 'evidence.png' } }] }],
+      locale: 'en', direction: 'ltr',
+    });
+    expect(html).toContain('https://arena.example/#/app/evidence/media-1');
+    expect(html).toContain('evidence.png');
+    expect(html).not.toContain('https://storage.example/expired');
+  });
+
+  it('can construct stable evidence links from the supported Coolify URL when FRONTEND_URL is absent', () => {
+    config.get.mockImplementation((key: string) => key === 'COOLIFY_URL' ? 'https://coolify.example,https://secondary.example' : undefined);
+    expect((service as any).evidenceViewerUrl('media-2')).toBe('https://coolify.example/#/app/evidence/media-2');
+  });
+
+  it('checks report visibility and tenant scope before streaming evidence', async () => {
+    const stream = { pipe: jest.fn() };
+    prisma.projectReportEntryMedia.findFirst.mockResolvedValue({
+      entry: { projectReportId: 'report-1' }, mediaType: 'IMAGE',
+      fileAsset: { orgId: 'org-1', storageKey: 'private/key', mimeType: 'image/png', filename: 'evidence.png', sizeBytes: 20 },
+    });
+    storage.getObjectStream.mockReturnValue(stream);
+    const accessCheck = jest.spyOn(service as any, 'ensureProjectReportAccess').mockResolvedValue({ id: 'report-1' });
+    const asset = await service.getEvidenceAsset('media-1', user);
+    expect(prisma.projectReportEntryMedia.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: 'media-1', fileAsset: expect.objectContaining({ orgId: 'org-1', deletedAt: null }) }) }));
+    expect(accessCheck).toHaveBeenCalledWith('report-1', user);
+    expect(asset.stream).toBe(stream);
+  });
+
+  it('denies client evidence access unless its report is published and client-visible', async () => {
+    prisma.projectReportEntryMedia.findFirst.mockResolvedValue({
+      entry: { projectReportId: 'report-1' }, mediaType: 'IMAGE',
+      fileAsset: { orgId: 'org-1', storageKey: 'private/key', mimeType: 'image/png', filename: 'evidence.png', sizeBytes: 20 },
+    });
+    prisma.projectReport.findFirst.mockResolvedValue(null);
+    const clientUser = { ...user, role: 'CLIENT_MEMBER', clientMemberships: [{ clientId: 'client-1' }] } as any;
+    await expect(service.getEvidenceAsset('media-1', clientUser)).rejects.toThrow('Project report not found');
+    expect(prisma.projectReport.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ orgId: 'org-1', id: 'report-1', status: 'PUBLISHED', visibility: 'CLIENT' }),
+    }));
+    expect(storage.getObjectStream).not.toHaveBeenCalled();
   });
 
   it('includes non-empty dedicated user notes in generated report HTML and keeps empty notes optional', () => {

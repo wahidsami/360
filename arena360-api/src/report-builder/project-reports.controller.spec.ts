@@ -1,5 +1,8 @@
 import 'reflect-metadata';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { PERMISSIONS_KEY } from '../auth/permissions.decorator';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../auth/permissions.guard';
 import { ProjectReportsController } from './project-reports.controller';
 
 describe('ProjectReportsController permissions', () => {
@@ -18,5 +21,10 @@ describe('ProjectReportsController permissions', () => {
   it('requires entry edit permission for media upload', () => {
     const permissions = Reflect.getMetadata(PERMISSIONS_KEY, controller.uploadProjectReportEntryMedia);
     expect(permissions).toEqual(['EDIT_PROJECT_REPORT_ENTRIES']);
+  });
+
+  it('requires authentication and permission guards for durable evidence streaming', () => {
+    const guards = Reflect.getMetadata(GUARDS_METADATA, ProjectReportsController);
+    expect(guards).toEqual([JwtAuthGuard, PermissionsGuard]);
   });
 });

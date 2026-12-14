@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { useAppDialog } from '../contexts/DialogContext';
 import { accessibilityPreferences } from '../accessibility/accessibilityPreferences';
 import { saveAccessibilityPreferences } from '../accessibility/accessibilityPreferencePersistence';
+import DigitalInclusionLabSettings from './DigitalInclusionLabSettings';
 
 type SsoConfigItem = {
   id: string;
@@ -544,6 +545,8 @@ const Settings: React.FC = () => {
           </div>
         </GlassCard>
       )}
+
+      {user?.role === Role.SUPER_ADMIN && <DigitalInclusionLabSettings />}
 
       {user?.role === Role.SUPER_ADMIN && (
         <GlassCard title={t('sso_configuration')} className="flex items-center gap-2">

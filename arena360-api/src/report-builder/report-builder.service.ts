@@ -94,6 +94,17 @@ export class ReportBuilderService {
     };
   }
 
+  private evidenceViewerUrl(mediaId: string) {
+    const fqdn = this.config.get<string>('COOLIFY_FQDN')?.split(',')[0];
+    const configuredBase = this.config.get<string>('FRONTEND_URL') || this.config.get<string>('COOLIFY_URL')?.split(',')[0] || (fqdn ? `https://${fqdn}` : undefined);
+    const base = configuredBase || (process.env.NODE_ENV === 'production' ? undefined : 'http://localhost:5173');
+    if (!base) throw new ServiceUnavailableException('Set FRONTEND_URL to generate durable evidence links in reports.');
+    let parsedBase: URL;
+    try { parsedBase = new URL(base); } catch { throw new ServiceUnavailableException('FRONTEND_URL must be an absolute HTTP or HTTPS URL.'); }
+    if (!['http:', 'https:'].includes(parsedBase.protocol) || parsedBase.username || parsedBase.password || parsedBase.search || parsedBase.hash) throw new ServiceUnavailableException('FRONTEND_URL must be an absolute HTTP or HTTPS base URL.');
+    return `${base.replace(/\/$/, '')}/#/app/evidence/${encodeURIComponent(mediaId)}`;
+  }
+
   private normalizePreviewLocale(locale?: string | null): 'en' | 'ar' | undefined {
     if (!locale) return undefined;
     return String(locale).toLowerCase().startsWith('ar') ? 'ar' : 'en';
@@ -1090,7 +1101,7 @@ export class ReportBuilderService {
         media: await Promise.all(
           entry.media.map(async (media) => ({
             ...media,
-            signedUrl: await this.storage.getSignedUrl(media.fileAsset.storageKey, 3600, false),
+            evidenceUrl: this.evidenceViewerUrl(media.id),
           })),
         ),
       })),
@@ -1261,7 +1272,7 @@ export class ReportBuilderService {
                         : media.mediaType === 'VIDEO'
                           ? labels.viewVideo
                           : labels.viewEvidence;
-                    return `<a class="pill-button pill-button--ghost" href="${this.escapeHtml(media.signedUrl)}" target="_blank" rel="noreferrer">${this.escapeHtml(actionLabel)}</a>`;
+                    return `<a class="pill-button pill-button--ghost" href="${this.escapeHtml(media.evidenceUrl)}" target="_blank" rel="noreferrer">${this.escapeHtml(actionLabel)} · ${this.escapeHtml(media.fileAsset?.filename || labels.viewEvidence)}</a>`;
                   })
                   .join('<div class="stack-gap"></div>')
               : '<span class="muted">-</span>';
@@ -2340,6 +2351,16 @@ export class ReportBuilderService {
 
   async getProjectReport(reportId: string, user: UserWithRoles) {
     return this.ensureProjectReportAccess(reportId, user);
+  }
+
+  async getEvidenceAsset(mediaId: string, user: UserWithRoles) {
+    const media = await this.prisma.projectReportEntryMedia.findFirst({
+      where: { id: mediaId, entry: { deletedAt: null, projectReport: { deletedAt: null } }, fileAsset: { deletedAt: null, orgId: user.orgId } },
+      include: { entry: { select: { projectReportId: true } }, fileAsset: true },
+    });
+    if (!media) throw new NotFoundException('Evidence not found');
+    await this.ensureProjectReportAccess(media.entry.projectReportId, user);
+    return { stream: this.storage.getObjectStream(media.fileAsset.storageKey), mimeType: media.fileAsset.mimeType || 'application/octet-stream', filename: media.fileAsset.filename, mediaType: media.mediaType, sizeBytes: media.fileAsset.sizeBytes };
   }
 
   async updateProjectReport(reportId: string, user: UserWithRoles, dto: UpdateProjectReportDto) {

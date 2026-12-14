@@ -25,6 +25,19 @@ export class OrgController {
     return this.orgService.getOrg(req.user.orgId);
   }
 
+  @Get('digital-inclusion-lab')
+  @UseGuards(JwtAuthGuard)
+  getDigitalInclusionLab(@Request() req: { user: { orgId: string } }) {
+    return this.orgService.getDigitalInclusionLab(req.user.orgId);
+  }
+
+  @Patch('digital-inclusion-lab')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(GlobalRole.SUPER_ADMIN)
+  updateDigitalInclusionLab(@Request() req: { user: { orgId: string } }, @Body() body: unknown) {
+    return this.orgService.updateDigitalInclusionLab(req.user.orgId, body);
+  }
+
   @Patch()
   @UseGuards(JwtAuthGuard)
   updateOrg(@Request() req: { user: { orgId: string } }, @Body() body: any) {

@@ -11,6 +11,8 @@ const Login: React.FC = () => {
   const { login, loginWith2fa } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const returnToParam = searchParams.get('returnTo');
+  const returnTo = returnToParam?.startsWith('/app/evidence/') ? returnToParam : '/app/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -44,7 +46,7 @@ const Login: React.FC = () => {
     e.preventDefault(); setLoading(true); setError(null);
     try {
       await login(email, password);
-      navigate('/app/dashboard');
+      navigate(returnTo);
     } catch (err: any) {
       if (err.requires2fa && err.challenge) { setStep2fa(err.challenge); setError(null); }
       else setError(err.message || 'Authentication failed');
@@ -57,7 +59,7 @@ const Login: React.FC = () => {
     setLoading(true); setError(null);
     try {
       await loginWith2fa(step2fa, code2fa.trim());
-      navigate('/app/dashboard');
+      navigate(returnTo);
     } catch (err: any) { setError(err.message || 'Invalid code'); }
     finally { setLoading(false); }
   };

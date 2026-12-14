@@ -1,5 +1,5 @@
 import React from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AIProvider } from './contexts/AIContext';
 import { DialogProvider } from './contexts/DialogContext';
@@ -35,6 +35,7 @@ const RolesAdmin = React.lazy(() => import('./pages/admin/RolesAdmin'));
 const ReportTemplatesAdmin = React.lazy(() => import('./pages/admin/ReportTemplatesAdmin'));
 const WorkspaceTemplatesAdmin = React.lazy(() => import('./pages/admin/WorkspaceTemplatesAdmin'));
 const Calendar = React.lazy(() => import('./pages/Calendar'));
+const EvidenceViewer = React.lazy(() => import('./pages/EvidenceViewer'));
 
 const AppLoading: React.FC<{ initializing?: boolean }> = ({ initializing = false }) => {
   const { t } = useTranslation();
@@ -44,8 +45,9 @@ const AppLoading: React.FC<{ initializing?: boolean }> = ({ initializing = false
 // Protected Route Wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <AppLoading initializing />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
   return <>{children}</>;
 };
 
@@ -99,6 +101,7 @@ const App: React.FC = () => {
             <Route path="/app" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
+              <Route path="evidence/:mediaId" element={<EvidenceViewer />} />
               <Route path="my-work" element={<MyWork />} />
               <Route path="calendar" element={<Calendar />} />
 

@@ -9,10 +9,12 @@ import {
   Post,
   Query,
   Request,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
@@ -31,6 +33,21 @@ import {
 @Controller()
 export class ProjectReportsController {
   constructor(private readonly service: ReportBuilderService) {}
+
+  @Get('project-report-media/:mediaId/content')
+  async viewEvidence(@Request() req: any, @Param('mediaId') mediaId: string, @Res() res: Response) {
+    const asset = await this.service.getEvidenceAsset(mediaId, req.user);
+    res.setHeader('Content-Type', asset.mimeType);
+    const safeInlineImage = asset.mediaType === 'IMAGE' && asset.mimeType.startsWith('image/') && asset.mimeType !== 'image/svg+xml';
+    const safeInlineVideo = asset.mediaType === 'VIDEO' && asset.mimeType.startsWith('video/');
+    const disposition = safeInlineImage || safeInlineVideo ? 'inline' : `attachment; filename*=UTF-8''${encodeURIComponent(asset.filename)}`;
+    res.setHeader('Content-Disposition', disposition);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (asset.sizeBytes) res.setHeader('Content-Length', String(asset.sizeBytes));
+    asset.stream.on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); });
+    asset.stream.pipe(res);
+  }
 
   @Get('projects/:projectId/report-builder/templates')
   listAvailableTemplates(@Request() req: any, @Param('projectId') projectId: string) {

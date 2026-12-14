@@ -181,6 +181,8 @@ export const api = {
   },
   org: {
     get: async () => fetchApi('/org'),
+    getDigitalInclusionLab: async () => fetchApi('/org/digital-inclusion-lab'),
+    updateDigitalInclusionLab: async (data: unknown) => fetchApi('/org/digital-inclusion-lab', { method: 'PATCH', body: JSON.stringify(data) }),
     create: async (data: { name: string; slug: string; plan?: string; maxUsers?: number; maxProjects?: number; maxStorageMB?: number }) =>
       fetchApi('/org', { method: 'POST', body: JSON.stringify(data) }),
     update: async (data: { name?: string; slug?: string; plan?: string; logo?: string; primaryColor?: string; accentColor?: string; maxUsers?: number; maxProjects?: number; maxStorageMB?: number }) =>
@@ -1549,6 +1551,11 @@ export const api = {
   },
 
   reportBuilderProjects: {
+    getEvidenceBlob: async (mediaId: string): Promise<Blob> => {
+      const res = await fetch(`${API_URL}/project-report-media/${encodeURIComponent(mediaId)}/content`, { headers: getAuthHeader() });
+      if (!res.ok) throw new Error(res.status === 404 ? 'Evidence not found' : 'Unable to access evidence');
+      return res.blob();
+    },
     listAvailableTemplates: async (projectId: string): Promise<ClientReportTemplateAssignment[]> => {
       return fetchApi(`/projects/${projectId}/report-builder/templates`);
     },

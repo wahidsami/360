@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { SSOProvider } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 
@@ -10,6 +10,16 @@ export interface CreateOrgDto {
   maxProjects?: number;
   maxStorageMB?: number;
 }
+
+export type DigitalInclusionLabProfile = {
+  en: { name: string; introduction: string; description: string; purpose: string; bookingProcedure: string; bookingInstructions: string; bookingUrl: string; contact: string; additionalBookingInfo: string; services: Array<{ id: string; name: string; shortDescription: string; description: string; sortOrder: number; active: boolean }> };
+  ar: { name: string; introduction: string; description: string; purpose: string; bookingProcedure: string; bookingInstructions: string; bookingUrl: string; contact: string; additionalBookingInfo: string; services: Array<{ id: string; name: string; shortDescription: string; description: string; sortOrder: number; active: boolean }> };
+};
+
+const emptyLabProfile = (): DigitalInclusionLabProfile => ({
+  en: { name: '', introduction: '', description: '', purpose: '', bookingProcedure: '', bookingInstructions: '', bookingUrl: '', contact: '', additionalBookingInfo: '', services: [] },
+  ar: { name: '', introduction: '', description: '', purpose: '', bookingProcedure: '', bookingInstructions: '', bookingUrl: '', contact: '', additionalBookingInfo: '', services: [] },
+});
 
 @Injectable()
 export class OrgService {
@@ -37,6 +47,41 @@ export class OrgService {
     });
     if (!org) throw new NotFoundException('Organization not found');
     return org;
+  }
+
+  async getDigitalInclusionLab(orgId: string) {
+    const org = await this.prisma.org.findUnique({ where: { id: orgId }, select: { digitalInclusionLab: true } });
+    if (!org) throw new NotFoundException('Organization not found');
+    return org.digitalInclusionLab || emptyLabProfile();
+  }
+
+  async updateDigitalInclusionLab(orgId: string, value: unknown) {
+    const profile = this.validateDigitalInclusionLab(value);
+    return this.prisma.org.update({ where: { id: orgId }, data: { digitalInclusionLab: profile as any }, select: { digitalInclusionLab: true } }).then((result) => result.digitalInclusionLab);
+  }
+
+  private validateDigitalInclusionLab(value: unknown): DigitalInclusionLabProfile {
+    if (!value || typeof value !== 'object') throw new BadRequestException('Invalid Lab profile');
+    const input = value as Record<string, any>;
+    const output = emptyLabProfile();
+    for (const language of ['en', 'ar'] as const) {
+      const section = input[language];
+      if (!section || typeof section !== 'object' || !Array.isArray(section.services)) throw new BadRequestException('Both English and Arabic Lab profile sections are required');
+      for (const key of ['name', 'introduction', 'description', 'purpose', 'bookingProcedure', 'bookingInstructions', 'bookingUrl', 'contact', 'additionalBookingInfo']) {
+        if (typeof section[key] !== 'string') throw new BadRequestException(`Invalid Lab profile field: ${key}`);
+        (output[language] as any)[key] = section[key].trim();
+      }
+      if (section.bookingUrl) {
+        let url: URL;
+        try { url = new URL(section.bookingUrl); } catch { throw new BadRequestException('Booking URL must be a valid HTTPS URL'); }
+        if (url.protocol !== 'https:' || url.username || url.password) throw new BadRequestException('Booking URL must use HTTPS and cannot contain embedded credentials');
+      }
+      output[language].services = section.services.map((service: any) => {
+        if (!service || typeof service.name !== 'string' || typeof service.shortDescription !== 'string' || typeof service.description !== 'string' || !Number.isInteger(service.sortOrder) || typeof service.active !== 'boolean') throw new BadRequestException('Invalid Lab service');
+        return { id: typeof service.id === 'string' ? service.id : '', name: service.name.trim(), shortDescription: service.shortDescription.trim(), description: service.description.trim(), sortOrder: service.sortOrder, active: service.active };
+      });
+    }
+    return output;
   }
 
   async updateOrg(orgId: string, data: { name?: string; slug?: string; plan?: string; logo?: string; primaryColor?: string; accentColor?: string; maxUsers?: number; maxProjects?: number; maxStorageMB?: number }) {

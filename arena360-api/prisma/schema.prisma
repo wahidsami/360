@@ -235,6 +235,7 @@ model Org {
   accentColor   String?  @default("#6366f1")
 
   onboardingDismissedAt DateTime?
+  digitalInclusionLab Json?
 
   users           User[]
   clients         Client[]
