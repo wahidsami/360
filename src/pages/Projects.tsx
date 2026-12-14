@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Archive, Folder, Trash2 } from 'lucide-react';
+import { Plus, Search, Archive, Folder, Trash2, Eye, Pencil } from 'lucide-react';
 import { Project, Client, Permission } from '../types';
 import { api } from '../services/api';
 import { GlassCard, Button, Badge, Input, Select } from '../components/ui/UIComponents';
@@ -147,9 +147,12 @@ export const ProjectsList: React.FC = () => {
                     <td className="p-6 text-slate-400 text-sm">{p.deadline || (p as any).endDate}</td>
                     <td className="p-6 text-right">
                       <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" size="sm" aria-label={`${t('view_project')}: ${p.name}`} onClick={() => navigate(`/app/projects/${p.id}`)}>
+                          <Eye className="w-4 h-4 text-slate-400 hover:text-cyan-400" />
+                        </Button>
                         <PermissionGate permission={Permission.MANAGE_PROJECTS}>
                           <Button type="button" variant="ghost" size="sm" aria-label={`${t('edit_project')}: ${p.name}`} onClick={() => navigate(`${p.id}/edit`)}>
-                            <Folder className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-warning))]" />
+                            <Pencil className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-warning))]" />
                           </Button>
                           <Button type="button" variant="ghost" size="sm" aria-label={`${t('delete')}: ${p.name}`} onClick={async () => {
                             const shouldDelete = await confirm({
