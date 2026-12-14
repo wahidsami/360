@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Task, Milestone, ProjectMember, Permission } from '@/types';
 import { PermissionGate } from '../PermissionGate';
 import { Button, Input, Select, Badge, TextArea, Modal } from '../ui/UIComponents';
-import { Plus, List, LayoutGrid, Clock, Trash2, GripVertical } from 'lucide-react';
+import { Plus, List, LayoutGrid, Clock, Trash2, GripVertical, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CustomFieldsSection } from '../CustomFieldsSection';
 import { useAppDialog } from '../../contexts/DialogContext';
@@ -20,6 +20,7 @@ interface TasksTabProps {
     defaultFilter?: 'all' | 'my-tasks';
     canManageTasks?: boolean;
     canJoinTeam?: boolean;
+    assessmentTargetUrl?: string | null;
 }
 
 const KANBAN_COLUMNS = [
@@ -44,6 +45,7 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     defaultFilter = 'all',
     canManageTasks = false,
     canJoinTeam = false,
+    assessmentTargetUrl,
 }) => {
     const { t } = useTranslation();
     const { confirm } = useAppDialog();
@@ -53,6 +55,20 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     const [selectedTask, setSelectedTask] = useState<Partial<Task>>({});
     const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
     const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+
+    useEffect(() => {
+        setFilter(defaultFilter);
+    }, [defaultFilter]);
+
+    const safeAssessmentTargetUrl = React.useMemo(() => {
+        if (!assessmentTargetUrl) return null;
+        try {
+            const target = new URL(assessmentTargetUrl);
+            return target.protocol === 'http:' || target.protocol === 'https:' ? target.href : null;
+        } catch {
+            return null;
+        }
+    }, [assessmentTargetUrl]);
 
     const toDateInput = (d: any) => {
         if (!d) return '';
@@ -131,7 +147,13 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     return (
         <div className="space-y-4">
             {/* Toolbar */}
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+                {safeAssessmentTargetUrl && (
+                    <a href={safeAssessmentTargetUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm text-cyan-400 hover:text-cyan-300" aria-label={`${t('assessment_target')}: ${safeAssessmentTargetUrl}`}>
+                        <ExternalLink className="h-4 w-4" />
+                        <span>{t('assessment_target')}: {safeAssessmentTargetUrl}</span>
+                    </a>
+                )}
                 <div className="flex bg-slate-800/50 p-1 rounded-lg">
                     <button onClick={() => setViewMode('list')} className={`p-2 rounded ${viewMode === 'list' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}>
                         <List className="w-4 h-4" />
@@ -192,7 +214,7 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                                     </td>
                                 </tr>
                             ))}
-                            {tasks.length === 0 && (
+                            {filteredTasks.length === 0 && (
                                 <tr><td colSpan={6} className="p-8 text-center text-slate-500">{t('no_tasks_found_create')}</td></tr>
                             )}
                         </tbody>

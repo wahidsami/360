@@ -23,6 +23,11 @@ describe('ProjectReportsController permissions', () => {
     expect(permissions).toEqual(['EDIT_PROJECT_REPORT_ENTRIES']);
   });
 
+  it('requires the existing QA report creation and edit permissions for report operations', () => {
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.createProjectReport)).toEqual(['CREATE_PROJECT_REPORTS']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.updateProjectReport)).toEqual(['EDIT_PROJECT_REPORTS']);
+  });
+
   it('requires authentication and permission guards for durable evidence streaming', () => {
     const guards = Reflect.getMetadata(GUARDS_METADATA, ProjectReportsController);
     expect(guards).toEqual([JwtAuthGuard, PermissionsGuard]);

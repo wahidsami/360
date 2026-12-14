@@ -705,6 +705,7 @@ export const ProjectDetails: React.FC = () => {
               onJoin={() => handleAddMember(user?.id || '', user?.role as any)}
               currentUserId={user?.id || ''}
               defaultFilter={(user?.role === Role.QA || user?.role === Role.DEV) ? 'my-tasks' : 'all'}
+              assessmentTargetUrl={client?.website}
               canManageTasks={can(Permission.MANAGE_TASKS)}
               canJoinTeam={!!user && isInternalRole(user.role)}
             />}

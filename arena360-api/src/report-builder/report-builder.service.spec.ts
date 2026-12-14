@@ -11,6 +11,8 @@ describe('ReportBuilderService', () => {
   } as any;
 
   const prisma = {
+    project: { findFirst: jest.fn() },
+    clientReportTemplateAssignment: { findMany: jest.fn() },
     projectReport: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
@@ -55,6 +57,22 @@ describe('ReportBuilderService', () => {
         }),
       }),
     );
+  });
+
+  it('lists active accessibility tool assignments for the accessible project client for QA', async () => {
+    const qaUser = { ...user, role: 'QA' } as any;
+    prisma.project.findFirst.mockResolvedValue({ id: 'project-1', clientId: 'client-1', orgId: 'org-1' });
+    prisma.clientReportTemplateAssignment.findMany.mockResolvedValue([{ id: 'assignment-1', isActive: true }]);
+
+    const assignments = await service.listAvailableTemplates('project-1', qaUser);
+
+    expect(assignments).toEqual([{ id: 'assignment-1', isActive: true }]);
+    expect(prisma.clientReportTemplateAssignment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        orgId: 'org-1', clientId: 'client-1', isActive: true,
+        template: { code: 'accessibility-audit', category: 'ACCESSIBILITY' },
+      }),
+    }));
   });
 
   it('rejects AI summary generation when the report has no entries', async () => {
