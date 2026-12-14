@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Task, Project, ActivityLog } from '../types';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -81,7 +81,7 @@ export const MyWork: React.FC = () => {
                           <div className="text-center py-8 text-slate-500 italic">{t('no_tasks')}</div>
                       ) : (
                           filteredTasks.map(task => (
-                              <div key={task.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-800/30 border border-slate-700/30 hover:bg-slate-800/50 transition-colors group cursor-pointer" onClick={() => navigate(`/app/projects/${task.projectId}`)}>
+                              <Link key={task.id} to={`/app/projects/${task.projectId}?tab=tasks&taskId=${encodeURIComponent(task.id)}`} className="flex items-center justify-between p-3 rounded-lg bg-slate-800/30 border border-slate-700/30 hover:bg-slate-800/50 transition-colors group">
                                   <div className="flex items-start gap-3">
                                       <div className={`mt-1 w-2 h-2 rounded-full ${task.priority === 'urgent' ? 'bg-red-500' : task.priority === 'high' ? 'bg-[hsl(var(--brand-warning))]' : 'bg-cyan-500'}`} />
                                       <div>
@@ -102,7 +102,7 @@ export const MyWork: React.FC = () => {
                                       <Badge variant={task.status === 'done' ? 'success' : task.status === 'review' ? 'warning' : 'neutral'}>{task.status.replace('_', ' ')}</Badge>
                                       <ArrowRight className="w-4 h-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity rtl:rotate-180" />
                                   </div>
-                              </div>
+                              </Link>
                           ))
                       )}
                   </div>

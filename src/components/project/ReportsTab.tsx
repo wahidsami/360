@@ -12,6 +12,7 @@ import {
   ProjectReportVisibility,
   Report,
   Role,
+  Task,
 } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/services/api';
@@ -23,9 +24,12 @@ interface ReportsTabProps {
   reports: Report[];
   projectName?: string | null;
   onRefresh?: () => void;
+  tasks: Task[];
+  initialTaskId?: string | null;
+  onInitialTaskHandled?: () => void;
 }
 
-export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }) => {
+export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName, tasks, initialTaskId, onInitialTaskHandled }) => {
   const { i18n } = useTranslation();
   const { projectId } = useParams();
   const navigate = useNavigate();
@@ -92,6 +96,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
             noExport: 'لا يوجد ملف مُصدَّر متاح حتى الآن.',
             downloadFailed: 'تعذر تنزيل آخر نسخة مُصدَّرة.',
             reportTypeLabel: 'تقرير إمكانية الوصول',
+            task: 'المهمة المرتبطة',
+            selectTask: 'اختر مهمة التقييم',
+            taskRequired: 'اختر مهمة لهذا التقرير.',
+            target: 'رابط موقع التقييم',
           }
         : {
             fallbackProject: 'Project',
@@ -149,6 +157,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
             noExport: 'No exported file is available yet.',
             downloadFailed: 'Failed to download the latest export.',
             reportTypeLabel: 'Accessibility Report',
+            task: 'Linked task',
+            selectTask: 'Select assessment task',
+            taskRequired: 'Select a task for this report.',
+            target: 'Assessment target URL',
           },
     [isArabic],
   );
@@ -170,6 +182,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState({
     assignmentId: '',
+    taskId: '',
     title: '',
     description: '',
     visibility: 'INTERNAL' as ProjectReportVisibility,
@@ -186,6 +199,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
     () => assignments.filter((assignment) => assignment.isActive),
     [assignments],
   );
+  const eligibleTasks = useMemo(
+    () => user?.role === Role.QA ? tasks.filter((task) => task.assigneeId === user.id) : tasks,
+    [tasks, user?.id, user?.role],
+  );
+
+  useEffect(() => {
+    if (!initialTaskId) return;
+    const task = eligibleTasks.find((item) => item.id === initialTaskId);
+    if (task) {
+      setDraft((current) => ({ ...current, taskId: task.id }));
+      setCreateOpen(true);
+    }
+    onInitialTaskHandled?.();
+  }, [eligibleTasks, initialTaskId, onInitialTaskHandled]);
 
   const buildDefaultReportTitle = useCallback(
     () => `${(projectName || copy.fallbackProject).trim()} - ${copy.reportTypeLabel} - ${format(new Date(), 'yyyy-MM-dd')}`,
@@ -246,11 +273,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
         toast.error(copy.assignToolFirst);
         return;
       }
+      if (user?.role === Role.QA && !draft.taskId) {
+        toast.error(copy.taskRequired);
+        return;
+      }
 
       try {
         const report = await api.reportBuilderProjects.createProjectReport(projectId, {
           templateId: selectedAssignment.templateId,
           templateVersionId: selectedAssignment.templateVersionId,
+          ...(draft.taskId && { taskId: draft.taskId }),
           title: draft.title.trim(),
           description: draft.description.trim() || undefined,
           visibility: draft.visibility,
@@ -266,7 +298,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
         toast.error(error?.message || copy.createError);
       }
     },
-    [activeAssignments, copy.assignToolFirst, copy.createError, copy.createSuccess, draft, loadData, navigate, onRefresh, projectId],
+    [activeAssignments, copy.assignToolFirst, copy.createError, copy.createSuccess, copy.taskRequired, draft, loadData, navigate, onRefresh, projectId, user?.role],
   );
 
   const handleDownloadLatest = useCallback(
@@ -322,6 +354,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
               <p>{copy.date}: {formatReportDate(report.publishedAt || report.updatedAt || report.createdAt)}</p>
               <p>{copy.performedBy}: {report.performedBy?.name || copy.unknown}</p>
               <p>{copy.findings}: {report._count?.entries ?? 0}</p>
+              {report.task && <p>{copy.task}: {report.task.title}</p>}
+              {report.task?.assessmentTargetUrl && <p className="break-all">{copy.target}: {report.task.assessmentTargetUrl}</p>}
             </div>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
@@ -335,7 +369,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
         </div>
       </GlassCard>
     ),
-    [copy.client, copy.date, copy.downloadLatest, copy.findings, copy.internal, copy.noScopeNotes, copy.openReport, copy.performedBy, copy.unknown, formatReportDate, handleDownloadLatest, isClientUser, navigate, projectId, reportStatusLabel],
+    [copy.client, copy.date, copy.downloadLatest, copy.findings, copy.internal, copy.noScopeNotes, copy.openReport, copy.performedBy, copy.task, copy.target, copy.unknown, formatReportDate, handleDownloadLatest, isClientUser, navigate, projectId, reportStatusLabel],
   );
 
   return (
@@ -455,6 +489,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onRefresh, projectName }
                   </option>
                 ))}
               </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-300">{copy.task}</label>
+              <select value={draft.taskId} onChange={(event) => setDraft((current) => ({ ...current, taskId: event.target.value }))} className="w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-white" required={user?.role === Role.QA}>
+                <option value="">{copy.selectTask}</option>
+                {eligibleTasks.map((task) => <option key={task.id} value={task.id}>{task.title}{task.assessmentTargetUrl ? ` — ${task.assessmentTargetUrl}` : ''}</option>)}
+              </select>
+              {eligibleTasks.find((task) => task.id === draft.taskId)?.assessmentTargetUrl && <a className="mt-2 inline-block break-all text-sm text-cyan-400 hover:underline" href={eligibleTasks.find((task) => task.id === draft.taskId)?.assessmentTargetUrl || undefined} target="_blank" rel="noopener noreferrer">{copy.target}: {eligibleTasks.find((task) => task.id === draft.taskId)?.assessmentTargetUrl}</a>}
             </div>
             <Input
               label={copy.reportTitle}

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsDateString, IsUUID, IsNumber } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsDateString, IsUUID, IsNumber, IsUrl, ValidateIf } from 'class-validator';
 import { TaskStatus, TaskPriority } from '@prisma/client';
 
 export class CreateTaskDto {
@@ -9,6 +9,10 @@ export class CreateTaskDto {
     @IsOptional()
     @IsString()
     description?: string;
+
+    @ValidateIf((_object, value) => value !== '' && value !== undefined && value !== null)
+    @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+    assessmentTargetUrl?: string;
 
     @IsOptional()
     @IsString()

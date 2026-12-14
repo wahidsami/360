@@ -27,6 +27,6 @@ describe('notification navigation', () => {
     render(<MemoryRouter initialEntries={['/app/dashboard']}><CurrentLocation /><NotificationsDrawer open onClose={vi.fn()} /></MemoryRouter>);
     await user.click(await screen.findByRole('button', { name: 'Open related item: Task assigned' }));
     await waitFor(() => expect(apiMock.markRead).toHaveBeenCalledWith('n1'));
-    expect(screen.getByTestId('location').textContent).toBe('/app/projects/p1?tab=tasks');
+    expect(screen.getByTestId('location').textContent).toBe('/app/projects/p1?tab=tasks&taskId=task1');
   });
 });

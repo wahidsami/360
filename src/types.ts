@@ -131,6 +131,7 @@ export interface ProjectMember {
   email: string;
   avatar?: string;
   role: Role;
+  isActive?: boolean;
   joinedAt: string;
 }
 
@@ -263,6 +264,8 @@ export interface ProjectReportEntry {
 export interface ProjectReport {
   id: string;
   projectId: string;
+  taskId?: string | null;
+  task?: Pick<Task, 'id' | 'title' | 'assessmentTargetUrl'> | null;
   clientId: string;
   templateId: string;
   templateVersionId: string;
@@ -591,6 +594,7 @@ export interface Task {
   projectId: string;
   title: string;
   description?: string;
+  assessmentTargetUrl?: string | null;
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId?: string;

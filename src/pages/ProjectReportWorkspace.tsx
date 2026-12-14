@@ -946,6 +946,8 @@ export const ProjectReportWorkspace: React.FC = () => {
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {report.template.name} / {copy.reportVersion} {report.templateVersion.versionNumber} / {copy.performedBy} {report.performedBy?.name || copy.unknown}
             </p>
+            {report.task && <p className="mt-2 text-sm text-slate-600 dark:text-slate-400"><strong>{t('report_task')}:</strong> {report.task.title}</p>}
+            {report.task?.assessmentTargetUrl && <a className="mt-1 inline-block break-all text-sm text-cyan-600 hover:underline dark:text-cyan-400" href={report.task.assessmentTargetUrl} target="_blank" rel="noopener noreferrer">{t('report_task_target')}: {report.task.assessmentTargetUrl}</a>}
             {isClientUser && (
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 {copy.clientReadOnly}

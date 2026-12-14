@@ -33,8 +33,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
                 }
             },
         });
-        if (!user) {
-            throw new UnauthorizedException();
+        if (!user || !user.isActive) {
+            throw new UnauthorizedException('Account is inactive or unavailable');
         }
 
         const { passwordHash, twoFactorSecret, recoveryCodes, ...safe } = user;

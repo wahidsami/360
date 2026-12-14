@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Edit, Sparkles } from 'lucide-react';
 import { Project, Client, Milestone, ProjectUpdate, EnvironmentAccess, Discussion, DiscussionReply, Permission, ActivityLog, FileAsset, ProjectMember, Role, Finding, Report, Task, isInternalRole, ProjectReadiness, ReadinessAction } from '../types';
 import { api } from '../services/api';
@@ -21,6 +21,7 @@ import { navigateBack } from '@/utils/navigation';
 export const ProjectDetails: React.FC = () => {
   const { t } = useTranslation();
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, can } = useAuth();
   const { openAI, setContext } = useAI();
@@ -40,6 +41,7 @@ export const ProjectDetails: React.FC = () => {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [initialReportTaskId, setInitialReportTaskId] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
   const [metrics, setMetrics] = useState<any>(null);
   const [isOverviewMetaLoading, setIsOverviewMetaLoading] = useState(false);
@@ -144,9 +146,18 @@ export const ProjectDetails: React.FC = () => {
 
   // --- Role-Based Tab Selection ---
   const visibleTabs = resolvedWorkspace.visibleTabs;
+  const taskFocusId = searchParams.get('tab') === 'tasks' && /^[A-Za-z0-9_-]+$/.test(searchParams.get('taskId') || '')
+    ? searchParams.get('taskId')
+    : null;
   const projectStatusLabel = project
     ? t(`status_${project.status}`, { defaultValue: t(project.status, { defaultValue: project.status.replace(/_/g, ' ') }) })
     : '';
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'tasks' && visibleTabs.some((tab) => tab.id === 'tasks')) {
+      setActiveTab('tasks');
+    }
+  }, [searchParams, visibleTabs]);
 
   // --- Safe Role-Based Default Tab Selection ---
   useEffect(() => {
@@ -705,7 +716,10 @@ export const ProjectDetails: React.FC = () => {
               onJoin={() => handleAddMember(user?.id || '', user?.role as any)}
               currentUserId={user?.id || ''}
               defaultFilter={(user?.role === Role.QA || user?.role === Role.DEV) ? 'my-tasks' : 'all'}
-              assessmentTargetUrl={client?.website}
+              assessmentTargetUrl={taskFocusId ? (tasks.find((task) => task.id === taskFocusId)?.assessmentTargetUrl || client?.website) : client?.website}
+              focusTaskId={taskFocusId}
+              canCreateReports={can(Permission.CREATE_PROJECT_REPORTS)}
+              onCreateReportFromTask={(taskId) => { setInitialReportTaskId(taskId); setActiveTab('reports'); }}
               canManageTasks={can(Permission.MANAGE_TASKS)}
               canJoinTeam={!!user && isInternalRole(user.role)}
             />}
@@ -727,7 +741,7 @@ export const ProjectDetails: React.FC = () => {
             )}
             {activeTab === 'team' && <TeamTab members={members} onUpdateRole={handleUpdateRole} onAdd={handleAddMember} onRemove={handleRemoveMember} />}
             {activeTab === 'findings' && <FindingsTab findings={findings} projectId={projectId!} onRefresh={handleRefreshFindings} />}
-            {activeTab === 'reports' && <ReportsTab reports={reports} projectName={project?.name} onRefresh={loadData} />}
+            {activeTab === 'reports' && <ReportsTab reports={reports} projectName={project?.name} onRefresh={loadData} tasks={tasks} initialTaskId={initialReportTaskId} onInitialTaskHandled={() => setInitialReportTaskId(null)} />}
             {activeTab === 'testing' && <EnvironmentsTab environments={environments} />}
             {activeTab === 'discussions' && <DiscussionsTab
               projectId={projectId!}

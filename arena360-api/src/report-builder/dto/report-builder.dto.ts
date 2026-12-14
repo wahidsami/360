@@ -112,6 +112,10 @@ export class CreateProjectReportDto {
   @IsString()
   templateVersionId: string;
 
+  @IsOptional()
+  @IsString()
+  taskId?: string;
+
   @IsString()
   title: string;
 

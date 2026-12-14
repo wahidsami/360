@@ -2,17 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Task, Milestone, ProjectMember, Permission } from '@/types';
 import { PermissionGate } from '../PermissionGate';
 import { Button, Input, Select, Badge, TextArea, Modal } from '../ui/UIComponents';
-import { Plus, List, LayoutGrid, Clock, Trash2, GripVertical, ExternalLink } from 'lucide-react';
+import { Plus, List, LayoutGrid, Clock, Trash2, GripVertical, ExternalLink, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CustomFieldsSection } from '../CustomFieldsSection';
 import { useAppDialog } from '../../contexts/DialogContext';
+import toast from 'react-hot-toast';
 
 interface TasksTabProps {
     projectId: string;
     tasks: Task[];
     milestones: Milestone[];
     members: ProjectMember[];
-    onUpsert: (task: Partial<Task>) => void;
+    onUpsert: (task: Partial<Task>) => Promise<void>;
     onDelete: (id: string) => void;
     onMove: (id: string, status: any) => void;
     onJoin: () => void;
@@ -21,6 +22,9 @@ interface TasksTabProps {
     canManageTasks?: boolean;
     canJoinTeam?: boolean;
     assessmentTargetUrl?: string | null;
+    focusTaskId?: string | null;
+    canCreateReports?: boolean;
+    onCreateReportFromTask?: (taskId: string) => void;
 }
 
 const KANBAN_COLUMNS = [
@@ -46,6 +50,9 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     canManageTasks = false,
     canJoinTeam = false,
     assessmentTargetUrl,
+    focusTaskId,
+    canCreateReports = false,
+    onCreateReportFromTask,
 }) => {
     const { t } = useTranslation();
     const { confirm } = useAppDialog();
@@ -55,10 +62,25 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     const [selectedTask, setSelectedTask] = useState<Partial<Task>>({});
     const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
     const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     useEffect(() => {
         setFilter(defaultFilter);
     }, [defaultFilter]);
+
+    useEffect(() => {
+        if (!focusTaskId) return;
+        setFilter('all');
+        const task = tasks.find((item) => item.id === focusTaskId);
+        if (!task) return;
+        const focusTimer = window.setTimeout(() => {
+            const row = document.getElementById(`project-task-${focusTaskId}`);
+            row?.focus();
+            row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        }, 0);
+        return () => window.clearTimeout(focusTimer);
+    }, [focusTaskId, tasks]);
 
     const safeAssessmentTargetUrl = React.useMemo(() => {
         if (!assessmentTargetUrl) return null;
@@ -77,7 +99,8 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     };
 
     const handleCreate = () => {
-        setSelectedTask({ title: '', status: 'backlog', priority: 'medium', labels: [], dueDate: new Date().toISOString().split('T')[0] });
+        setSaveError('');
+        setSelectedTask({ title: '', status: 'backlog', priority: 'medium', labels: [], dueDate: new Date().toISOString().split('T')[0], assessmentTargetUrl: assessmentTargetUrl || '' });
         setModalOpen(true);
     };
 
@@ -86,8 +109,19 @@ export const TasksTab: React.FC<TasksTabProps> = ({
         setModalOpen(true);
     };
 
-    const handleSave = () => {
-        if (selectedTask.title) { onUpsert(selectedTask); setModalOpen(false); }
+    const handleSave = async () => {
+        if (!selectedTask.title || isSaving) return;
+        setIsSaving(true);
+        setSaveError('');
+        try {
+            await onUpsert(selectedTask);
+            setModalOpen(false);
+            toast.success(t('task_saved'));
+        } catch {
+            setSaveError(t('task_save_failed'));
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const handleDeleteConfirm = async (id: string) => {
@@ -183,6 +217,7 @@ export const TasksTab: React.FC<TasksTabProps> = ({
             </div>
 
             {/* LIST VIEW */}
+            {focusTaskId && !tasks.some((task) => task.id === focusTaskId) && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">{t('task_focus_unavailable')}</p>}
             {viewMode === 'list' ? (
                 <div className="bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
                     <table className="w-full text-sm text-left">
@@ -198,8 +233,17 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                         </thead>
                         <tbody className="divide-y divide-slate-800">
                             {filteredTasks.map(task => (
-                                <tr key={task.id} className="hover:bg-slate-800/30 transition-colors">
-                                    <td className="p-4 font-medium text-white">{task.title}</td>
+                                <tr id={`project-task-${task.id}`} tabIndex={-1} key={task.id} className={`hover:bg-slate-800/30 transition-colors ${focusTaskId === task.id ? 'ring-2 ring-cyan-400' : ''}`}>
+                                    <td className="p-4 font-medium text-white">
+                                        {task.title}
+                                        {task.assessmentTargetUrl && (() => {
+                                            try {
+                                                const target = new URL(task.assessmentTargetUrl);
+                                                if (!['http:', 'https:'].includes(target.protocol)) return null;
+                                                return <a className="mt-1 block max-w-sm truncate text-xs text-cyan-400 hover:underline" href={target.href} target="_blank" rel="noopener noreferrer" aria-label={`${t('assessment_target_url')}: ${target.href}`}>{target.href}</a>;
+                                            } catch { return null; }
+                                        })()}
+                                    </td>
                                     <td className="p-4"><Badge variant={getStatusColor(task.status)}>{t(task.status.toLowerCase(), { defaultValue: t('m08_status') })}</Badge></td>
                                     <td className="p-4 text-slate-400 capitalize">{priorityDot(task.priority || '')}{task.priority || '-'}</td>
                                     <td className="p-4 text-slate-400">{members.find(m => m.userId === task.assigneeId)?.name || t('unassigned')}</td>
@@ -208,9 +252,10 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                                         {canManageTasks ? (
                                             <div className="flex justify-end gap-2">
                                                 <button onClick={() => openEdit(task)} className="text-cyan-400 hover:text-cyan-300 text-sm">{t('edit')}</button>
-                                                <button onClick={() => handleDeleteConfirm(task.id)} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-4 h-4" /></button>
+                                                <button onClick={() => handleDeleteConfirm(task.id)} aria-label={t('delete_task')} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-4 h-4" /></button>
                                             </div>
                                         ) : null}
+                                        {canCreateReports && onCreateReportFromTask && <button type="button" onClick={() => onCreateReportFromTask(task.id)} className="ml-2 inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 text-sm"><FileText className="h-4 w-4" />{t('create_report_for_task')}</button>}
                                     </td>
                                 </tr>
                             ))}
@@ -326,11 +371,14 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                         <div className="space-y-1">
                             <Select name="assigneeId" label={t('assignee')} value={selectedTask.assigneeId || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedTask({ ...selectedTask, assigneeId: e.target.value })}>
                                 <option value="">{t('unassigned')}</option>
-                                {members.map(m => <option key={m.id} value={m.userId}>{m.name}</option>)}
+                                {members.filter(m => m.isActive !== false && ['SUPER_ADMIN', 'OPS', 'PM', 'DEV', 'QA'].includes(m.role)).map(m => <option key={m.id} value={m.userId}>{m.name}</option>)}
                             </Select>
+                            {!members.some(m => m.role === 'QA' && m.isActive !== false) && <p className="text-xs text-amber-400">{t('task_assignee_required_member')}</p>}
                         </div>
                         <Input name="dueDate" type="date" label={t('due_date')} value={selectedTask.dueDate || ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSelectedTask({ ...selectedTask, dueDate: e.target.value })} />
                     </div>
+
+                    <Input name="assessmentTargetUrl" type="url" label={t('assessment_target_url')} value={selectedTask.assessmentTargetUrl || ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSelectedTask({ ...selectedTask, assessmentTargetUrl: e.target.value })} placeholder="https://example.com" />
 
                     <div className="grid grid-cols-1 gap-4">
                         <Select name="milestoneId" label={t('milestone')} value={selectedTask.milestoneId || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedTask({ ...selectedTask, milestoneId: e.target.value })}>
@@ -355,7 +403,10 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                         )}
                         <div className="flex gap-3 ml-auto">
                             <Button variant="ghost" onClick={() => setModalOpen(false)}>{t('cancel')}</Button>
-                            <Button onClick={handleSave}>{selectedTask.id ? t('update_task') : t('create_task')}</Button>
+                            <div className="flex flex-col items-end gap-2">
+                                {saveError && <p role="alert" className="text-sm text-rose-400">{saveError}</p>}
+                                <Button onClick={handleSave} disabled={isSaving}>{isSaving ? t('loading') : selectedTask.id ? t('update_task') : t('create_task')}</Button>
+                            </div>
                         </div>
                     </div>
                 </div>

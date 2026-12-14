@@ -92,17 +92,25 @@ export class ClientsService {
 
             const publishedVersion = template?.versions?.[0];
             if (template && publishedVersion) {
-                await tx.clientReportTemplateAssignment.create({
-                    data: {
-                        orgId: user.orgId,
-                        clientId: client.id,
-                        templateId: template.id,
-                        templateVersionId: publishedVersion.id,
-                        isDefault: true,
-                        isActive: true,
-                        assignedById: user.id,
-                    },
+                const lockKey = `${user.orgId}:${client.id}:${template.id}`;
+                await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+                const existing = await tx.clientReportTemplateAssignment.findFirst({
+                    where: { orgId: user.orgId, clientId: client.id, templateId: template.id, templateVersionId: publishedVersion.id },
+                    select: { id: true },
                 });
+                if (!existing) {
+                    await tx.clientReportTemplateAssignment.create({
+                        data: {
+                            orgId: user.orgId,
+                            clientId: client.id,
+                            templateId: template.id,
+                            templateVersionId: publishedVersion.id,
+                            isDefault: true,
+                            isActive: true,
+                            assignedById: user.id,
+                        },
+                    });
+                }
             }
 
             return client;

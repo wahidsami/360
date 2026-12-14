@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -16,6 +16,22 @@ export class TasksService {
         private activity: ActivityService,
         private sla: SlaService,
     ) { }
+
+    private async validateAssignee(projectId: string, orgId: string, assigneeId: unknown) {
+        if (assigneeId == null || assigneeId === '') return null;
+        if (typeof assigneeId !== 'string') throw new BadRequestException('Invalid task assignee');
+        const membership = await this.prisma.projectMember.findFirst({
+            where: {
+                projectId,
+                userId: assigneeId,
+                role: { in: ['SUPER_ADMIN', 'OPS', 'PM', 'DEV', 'QA'] },
+                user: { orgId, isActive: true },
+            },
+            select: { userId: true },
+        });
+        if (!membership) throw new BadRequestException('Task assignee must be an active member of this project organization');
+        return assigneeId;
+    }
 
     // List tasks for a project (Scoped by Project access)
     async findAll(projectId: string, user: UserWithRoles) {
@@ -55,8 +71,7 @@ export class TasksService {
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
         if (data.priority) data.priority = data.priority.toUpperCase().replace(/-/g, '_');
 
-        // Clean up empty IDs to prevent FK constraint failures
-        if (data.assigneeId === '' || !data.assigneeId) data.assigneeId = null;
+        data.assigneeId = await this.validateAssignee(projectId, project.orgId, data.assigneeId);
         if (data.milestoneId === '' || !data.milestoneId) data.milestoneId = null;
         if (data.sprintId === '' || !data.sprintId) data.sprintId = null;
 
@@ -80,6 +95,7 @@ export class TasksService {
             data: {
                 title: data.title,
                 description: data.description,
+                assessmentTargetUrl: data.assessmentTargetUrl || null,
                 status: data.status,
                 priority: data.priority,
                 dueDate,
@@ -99,7 +115,7 @@ export class TasksService {
                 type: 'TASK_ASSIGNED',
                 title: 'Task assigned to you',
                 body: data.title,
-                linkUrl: `/app/projects/${projectId}?tab=tasks`,
+                linkUrl: `/app/projects/${projectId}?tab=tasks&taskId=${task.id}`,
                 entityId: task.id,
                 entityType: 'task',
             }).catch(() => { });
@@ -155,8 +171,8 @@ export class TasksService {
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
         if (data.priority) data.priority = data.priority.toUpperCase().replace(/-/g, '_');
 
-        // Clean up empty IDs to prevent FK constraint failures
-        if (data.assigneeId === '' || !data.assigneeId) data.assigneeId = null;
+        const hasAssignee = Object.prototype.hasOwnProperty.call(data, 'assigneeId');
+        if (hasAssignee) data.assigneeId = await this.validateAssignee(projectId, user.orgId, data.assigneeId);
         if (data.milestoneId === '' || !data.milestoneId) data.milestoneId = null;
         if (data.sprintId === '' || !data.sprintId) data.sprintId = null;
 
@@ -164,9 +180,10 @@ export class TasksService {
         const updateData: any = {
             title: data.title,
             description: data.description,
+            ...(data.assessmentTargetUrl !== undefined && { assessmentTargetUrl: data.assessmentTargetUrl || null }),
             status: data.status,
             priority: data.priority,
-            assigneeId: data.assigneeId,
+            ...(hasAssignee && { assigneeId: data.assigneeId }),
             milestoneId: data.milestoneId,
             sprintId: data.sprintId,
             labels: Array.isArray(data.labels) ? data.labels : undefined,
@@ -207,7 +224,7 @@ export class TasksService {
                 type: 'TASK_ASSIGNED',
                 title: 'Task assigned to you',
                 body: task.title,
-                linkUrl: `/app/projects/${projectId}?tab=tasks`,
+                linkUrl: `/app/projects/${projectId}?tab=tasks&taskId=${taskId}`,
                 entityId: taskId,
                 entityType: 'task',
             }).catch(() => { });

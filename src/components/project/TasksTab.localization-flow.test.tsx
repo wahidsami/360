@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TasksTab } from './TasksTab';
 import i18n from '../../services/i18n';
@@ -52,5 +52,22 @@ describe('QA task assignment workspace', () => {
   it('does not render unsafe target URLs', () => {
     renderTasks('my-tasks', 'javascript:alert(1)');
     expect(screen.queryByRole('link', { name: /Assessment target/ })).toBeNull();
+  });
+
+  it('keeps the task editor open and announces a save failure', async () => {
+    const onUpsert = vi.fn().mockRejectedValue(new Error('offline'));
+    render(<TasksTab projectId="project-1" tasks={[]} milestones={[]} members={[]} onUpsert={onUpsert} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="qa-user" canManageTasks canJoinTeam={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /create task/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New audit' } });
+    const saveButtons = screen.getAllByRole('button', { name: /create task/i });
+    fireEvent.click(saveButtons[saveButtons.length - 1]);
+    expect((await screen.findByRole('alert')).textContent).toContain('The task could not be saved');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('focuses and reveals a task requested by a task-aware notification', async () => {
+    render(<TasksTab projectId="project-1" tasks={tasks} milestones={[]} members={[]} onUpsert={vi.fn().mockResolvedValue(undefined)} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="qa-user" defaultFilter="my-tasks" canManageTasks={false} canJoinTeam={false} focusTaskId="other-task" />);
+    await waitFor(() => expect(document.activeElement?.id).toBe('project-task-other-task'));
+    expect(screen.getByText('Review content')).toBeTruthy();
   });
 });

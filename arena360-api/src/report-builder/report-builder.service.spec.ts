@@ -120,6 +120,19 @@ describe('ReportBuilderService', () => {
     expect(html).not.toContain('https://storage.example/expired');
   });
 
+  it('includes the linked assessment task and target URL in English and Arabic PDFs', () => {
+    const report = { title: 'Audit', task: { title: 'Public website', assessmentTargetUrl: 'https://client.example/ar' }, client: { name: 'Client' }, project: { name: 'Project' }, performedBy: { name: 'Auditor' }, templateVersion: { schemaJson: {} }, createdAt: new Date('2026-01-01'), summaryJson: {} };
+    const entries: any[] = [];
+    const english = (service as any).renderReportHtml({ report, entries, locale: 'en', direction: 'ltr' });
+    const arabic = (service as any).renderReportHtml({ report, entries, locale: 'ar', direction: 'rtl' });
+    expect(english).toContain('Assessment task');
+    expect(english).toContain('Public website');
+    expect(english).toContain('https://client.example/ar');
+    expect(arabic).toContain('مهمة التقييم');
+    expect(arabic).toContain('رابط موقع التقييم');
+    expect(arabic).toContain('https://client.example/ar');
+  });
+
   it('can construct stable evidence links from the supported Coolify URL when FRONTEND_URL is absent', () => {
     config.get.mockImplementation((key: string) => key === 'COOLIFY_URL' ? 'https://coolify.example,https://secondary.example' : undefined);
     expect((service as any).evidenceViewerUrl('media-2')).toBe('https://coolify.example/#/app/evidence/media-2');

@@ -368,6 +368,7 @@ export class ReportBuilderService {
       },
       include: {
         project: true,
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
@@ -681,6 +682,8 @@ export class ReportBuilderService {
           'Improving accessibility for everyone.',
         client: 'Client',
         project: 'Project',
+        task: 'Assessment task',
+        assessmentTarget: 'Assessment target URL',
         template: 'Tool',
         reportDate: 'Report date',
         performedBy: 'Performed by',
@@ -744,6 +747,8 @@ export class ReportBuilderService {
         'نعمل من أجل تحسين إمكانية الوصول للجميع.',
       client: '\u0627\u0644\u0639\u0645\u064A\u0644',
       project: '\u0627\u0644\u0645\u0634\u0631\u0648\u0639',
+      task: 'مهمة التقييم',
+      assessmentTarget: 'رابط موقع التقييم',
       template: '\u0627\u0644\u0623\u062F\u0627\u0629',
       reportDate: 'تاريخ التقرير',
       performedBy: '\u062A\u0645 \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0628\u0648\u0627\u0633\u0637\u0629',
@@ -1071,6 +1076,7 @@ export class ReportBuilderService {
         project: {
           select: { id: true, name: true },
         },
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         client: {
           select: { id: true, name: true, logo: true },
         },
@@ -1133,6 +1139,8 @@ export class ReportBuilderService {
     const reportTitle = this.normalizeDisplayText(report?.title) || labels.coverTag;
     const clientName = this.normalizeDisplayText(report?.client?.name) || labels.client;
     const projectName = this.normalizeDisplayText(report?.project?.name) || labels.project;
+    const taskTitle = this.normalizeDisplayText(report?.task?.title);
+    const assessmentTargetUrl = this.normalizeDisplayText(report?.task?.assessmentTargetUrl);
     const auditorName = this.normalizeDisplayText(report?.performedBy?.name || labels.performedBy);
     const logoUrl = typeof report?.client?.logo === 'string' ? report.client.logo : '';
     const reportDate = this.formatReportDate(report.publishedAt || report.updatedAt || report.createdAt, localeConfig.locale);
@@ -1790,6 +1798,8 @@ export class ReportBuilderService {
                     <div class="meta-label">${this.escapeHtml(labels.project)}</div>
                     <div class="meta-value">${this.escapeHtml(projectName)}</div>
                   </div>
+                  ${taskTitle ? `<div class="meta-card"><div class="meta-label">${this.escapeHtml(labels.task)}</div><div class="meta-value">${this.escapeHtml(taskTitle)}</div></div>` : ''}
+                  ${assessmentTargetUrl ? `<div class="meta-card"><div class="meta-label">${this.escapeHtml(labels.assessmentTarget)}</div><div class="meta-value">${this.escapeHtml(assessmentTargetUrl)}</div></div>` : ''}
                   <div class="meta-card">
                     <div class="meta-label">${this.escapeHtml(labels.reportDate)}</div>
                     <div class="meta-value">${this.escapeHtml(reportDate)}</div>
@@ -2157,27 +2167,34 @@ export class ReportBuilderService {
     });
     if (!version) throw new NotFoundException('Published tool version not found');
 
-    if (dto.isDefault) {
-      await this.prisma.clientReportTemplateAssignment.updateMany({
-        where: { orgId, clientId, templateId: dto.templateId },
-        data: { isDefault: false },
+    const assignment = await this.prisma.$transaction(async (tx) => {
+      // Serialize assignments for this client/tool across API instances. Existing duplicate rows
+      // are intentionally left untouched; this makes this write path idempotent without guessing
+      // which historical record an owner wants retained.
+      const lockKey = `${orgId}:${clientId}:${dto.templateId}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+      if (dto.isDefault) {
+        await tx.clientReportTemplateAssignment.updateMany({
+          where: { orgId, clientId, templateId: dto.templateId },
+          data: { isDefault: false },
+        });
+      }
+      const existing = await tx.clientReportTemplateAssignment.findFirst({
+        where: { orgId, clientId, templateId: dto.templateId, templateVersionId: dto.templateVersionId },
+        orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
       });
-    }
-
-    const assignment = await this.prisma.clientReportTemplateAssignment.create({
-      data: {
-        orgId,
-        clientId,
-        templateId: dto.templateId,
-        templateVersionId: dto.templateVersionId,
-        isDefault: dto.isDefault ?? false,
-        isActive: dto.isActive ?? true,
+      const data = {
+        isDefault: dto.isDefault ?? existing?.isDefault ?? false,
+        isActive: dto.isActive ?? existing?.isActive ?? true,
         assignedById: user.id,
-      },
-      include: {
-        template: true,
-        templateVersion: true,
-      },
+        assignedAt: new Date(),
+      };
+      return existing
+        ? tx.clientReportTemplateAssignment.update({ where: { id: existing.id }, data, include: { template: true, templateVersion: true } })
+        : tx.clientReportTemplateAssignment.create({
+            data: { orgId, clientId, templateId: dto.templateId, templateVersionId: dto.templateVersionId, ...data },
+            include: { template: true, templateVersion: true },
+          });
     });
     await this.logActivity({
       orgId,
@@ -2207,27 +2224,23 @@ export class ReportBuilderService {
     });
     if (!assignment) throw new NotFoundException('Client tool assignment not found');
 
-    if (dto.isDefault) {
-      await this.prisma.clientReportTemplateAssignment.updateMany({
-        where: {
-          orgId,
-          clientId: assignment.clientId,
-          templateId: assignment.templateId,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const lockKey = `${orgId}:${assignment.clientId}:${assignment.templateId}`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+      if (dto.isDefault) {
+        await tx.clientReportTemplateAssignment.updateMany({
+          where: { orgId, clientId: assignment.clientId, templateId: assignment.templateId },
+          data: { isDefault: false },
+        });
+      }
+      return tx.clientReportTemplateAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          ...(dto.isDefault != null && { isDefault: dto.isDefault }),
+          ...(dto.isActive != null && { isActive: dto.isActive }),
         },
-        data: { isDefault: false },
+        include: { template: true, templateVersion: true },
       });
-    }
-
-    const updated = await this.prisma.clientReportTemplateAssignment.update({
-      where: { id: assignmentId },
-      data: {
-        ...(dto.isDefault != null && { isDefault: dto.isDefault }),
-        ...(dto.isActive != null && { isActive: dto.isActive }),
-      },
-      include: {
-        template: true,
-        templateVersion: true,
-      },
     });
     if (user) {
       await this.logActivity({
@@ -2281,6 +2294,7 @@ export class ReportBuilderService {
         }),
       },
       include: {
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
@@ -2292,6 +2306,16 @@ export class ReportBuilderService {
 
   async createProjectReport(projectId: string, user: UserWithRoles, dto: CreateProjectReportDto) {
     const project = await this.ensureProjectAccess(projectId, user);
+    if (user.role === 'QA' && !dto.taskId) {
+      throw new BadRequestException('QA-created accessibility reports must be linked to a task');
+    }
+    if (dto.taskId) {
+      const task = await this.prisma.task.findFirst({
+        where: { id: dto.taskId, projectId, deletedAt: null, project: { orgId: user.orgId } },
+        select: { id: true },
+      });
+      if (!task) throw new BadRequestException('Selected task must belong to this project and organization');
+    }
     const assignment = await this.prisma.clientReportTemplateAssignment.findFirst({
       where: {
         orgId: user.orgId,
@@ -2322,6 +2346,7 @@ export class ReportBuilderService {
         orgId: user.orgId,
         clientId: project.clientId,
         projectId,
+        taskId: dto.taskId ?? null,
         templateId: dto.templateId,
         templateVersionId: dto.templateVersionId,
         title: dto.title.trim(),
@@ -2331,6 +2356,7 @@ export class ReportBuilderService {
         performedById,
       },
       include: {
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
@@ -2810,6 +2836,7 @@ export class ReportBuilderService {
       include: {
         project: { select: { id: true, name: true } },
         client: { select: { id: true, name: true } },
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
@@ -2837,6 +2864,7 @@ export class ReportBuilderService {
       include: {
         project: { select: { id: true, name: true } },
         client: { select: { id: true, name: true } },
+        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },

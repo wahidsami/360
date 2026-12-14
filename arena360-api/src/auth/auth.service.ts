@@ -17,7 +17,7 @@ export class AuthService {
 
     async validateUser(email: string, pass: string): Promise<any> {
         const user = await this.prisma.user.findUnique({ where: { email } });
-        if (!user || !user.passwordHash) return null;
+        if (!user || !user.passwordHash || !user.isActive) return null;
         if (await bcrypt.compare(pass, user.passwordHash)) {
             const { passwordHash, twoFactorSecret, recoveryCodes, ...result } = user;
             return result;
@@ -30,7 +30,8 @@ export class AuthService {
             where: { id: user.id },
             select: { id: true, email: true, name: true, role: true, avatar: true, isActive: true, orgId: true, customPermissions: true, twoFactorEnabled: true },
         });
-        if (fullUser?.twoFactorEnabled) {
+        if (!fullUser || !fullUser.isActive) throw new UnauthorizedException('Account is inactive');
+        if (fullUser.twoFactorEnabled) {
             const challenge = this.jwtService.sign(
                 { userId: user.id, purpose: '2fa' },
                 { expiresIn: '5m' },
@@ -58,7 +59,7 @@ export class AuthService {
             where: { id: decoded.userId },
             select: { id: true, email: true, name: true, role: true, avatar: true, isActive: true, orgId: true, customPermissions: true, twoFactorSecret: true, recoveryCodes: true },
         });
-        if (!user || !user.twoFactorSecret) throw new UnauthorizedException('Invalid');
+        if (!user || !user.isActive || !user.twoFactorSecret) throw new UnauthorizedException('Invalid or inactive account');
         const valid = speakeasy.totp.verify({
             secret: user.twoFactorSecret,
             encoding: 'base32',

@@ -822,6 +822,7 @@ export const api = {
           userId: m.userId,
           name: m.user?.name || 'Unknown',
           role: m.role,
+          isActive: m.user?.isActive !== false,
           joinedAt: m.createdAt
         }));
       } catch (e) {
@@ -1578,6 +1579,7 @@ export const api = {
         outputLocale?: 'en' | 'ar';
         visibility?: ProjectReportVisibility;
         performedById?: string;
+        taskId?: string;
       },
     ): Promise<ProjectReport> => {
       return fetchApi(`/projects/${projectId}/project-reports`, {

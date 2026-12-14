@@ -14,4 +14,13 @@ describe('notification navigation', () => {
     expect(getNotificationDestination({ linkUrl: null, entityId: '../secret', entityType: 'project' }, 'https://arena.test')).toBeUndefined();
     expect(getNotificationDestination({ linkUrl: null, entityId: null, entityType: 'invoice' }, 'https://arena.test')).toBeUndefined();
   });
+
+  it('preserves validated task focus while rejecting arbitrary query parameters', () => {
+    expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks&taskId=t-1', entityId: 't-1', entityType: 'task' }, 'https://arena.test'))
+      .toBe('/app/projects/p-1?tab=tasks&taskId=t-1');
+    expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks', entityId: 't-2', entityType: 'task' }, 'https://arena.test'))
+      .toBe('/app/projects/p-1?tab=tasks&taskId=t-2');
+    expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks&next=https://attacker.test', entityId: 't-1', entityType: 'task' }, 'https://arena.test'))
+      .toBeUndefined();
+  });
 });

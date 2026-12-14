@@ -273,7 +273,7 @@ export class ProjectsService {
     async getMembers(projectId: string) {
         return this.prisma.projectMember.findMany({
             where: { projectId },
-            include: { user: { select: { id: true, name: true, email: true, role: true } } }
+            include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } }
         });
     }
 
