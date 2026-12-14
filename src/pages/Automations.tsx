@@ -10,15 +10,15 @@ import { Permission } from '../types';
 import toast from 'react-hot-toast';
 
 const TRIGGER_ENTITIES = [
-  { value: 'TASK', label: 'Task' },
-  { value: 'FINDING', label: 'Finding' },
+  { value: 'TASK', key: 'task' },
+  { value: 'FINDING', key: 'finding' },
 ] as const;
 
 const TRIGGER_EVENTS = [
-  { value: 'CREATED', label: 'Created' },
-  { value: 'UPDATED', label: 'Updated' },
-  { value: 'STATUS_CHANGED', label: 'Status changed' },
-  { value: 'ASSIGNED', label: 'Assigned' },
+  { value: 'CREATED', key: 'm08_created' },
+  { value: 'UPDATED', key: 'm08_updated' },
+  { value: 'STATUS_CHANGED', key: 'm08_status_changed' },
+  { value: 'ASSIGNED', key: 'm08_assigned' },
 ] as const;
 
 export interface AutomationRuleType {
@@ -60,7 +60,7 @@ const Automations: React.FC = () => {
       setRules(list as AutomationRuleType[]);
     } catch (e) {
       console.error('Failed to load automation rules', e);
-      toast.error('Failed to load rules');
+      toast.error(t('m08_load_rules_failed'));
     } finally {
       setLoading(false);
     }
@@ -107,7 +107,7 @@ const Automations: React.FC = () => {
 
   const handleSubmit = async () => {
     if (!form.name.trim()) {
-      toast.error('Name is required');
+      toast.error(t('m08_rule_required_name'));
       return;
     }
     const triggerConditions = form.conditions.length
@@ -129,7 +129,7 @@ const Automations: React.FC = () => {
           actionConfig,
           isActive: form.isActive,
         });
-        toast.success('Rule updated');
+        toast.success(t('m08_rule_updated'));
       } else {
         await api.automation.createRule({
           name: form.name,
@@ -140,39 +140,39 @@ const Automations: React.FC = () => {
           actionConfig,
           isActive: form.isActive,
         });
-        toast.success('Rule created');
+        toast.success(t('m08_rule_created'));
       }
       setModalOpen(false);
       load();
     } catch (e: any) {
-      toast.error(e?.message ?? 'Failed to save');
+      toast.error(t('m08_save_rule_failed'));
     }
   };
 
   const handleDelete = async (id: string) => {
     const shouldDelete = await confirm({
-      title: 'Delete automation rule',
-      message: 'Delete this automation rule?',
-      confirmText: 'Delete',
+      title: t('m08_delete_rule'),
+      message: t('m08_delete_rule_confirm'),
+      confirmText: t('delete_btn'),
       tone: 'danger',
     });
     if (!shouldDelete) return;
     try {
       await api.automation.deleteRule(id);
-      toast.success('Rule deleted');
+      toast.success(t('m08_rule_deleted'));
       load();
     } catch (e) {
-      toast.error('Failed to delete');
+      toast.error(t('m08_delete_rule_failed'));
     }
   };
 
   const handleToggleActive = async (rule: AutomationRuleType) => {
     try {
       await api.automation.updateRule(rule.id, { isActive: !rule.isActive });
-      toast.success(rule.isActive ? 'Rule disabled' : 'Rule enabled');
+      toast.success(rule.isActive ? t('m08_rule_disabled') : t('m08_rule_enabled'));
       load();
     } catch (e) {
-      toast.error('Failed to update');
+      toast.error(t('m08_update_rule_failed'));
     }
   };
 
@@ -182,24 +182,24 @@ const Automations: React.FC = () => {
         <div>
           <h1 className="text-3xl font-bold font-display text-white flex items-center gap-2">
             <Workflow className="w-8 h-8 text-cyan-500" />
-            {t('automations') || 'Automations'}
+            {t('automations')}
           </h1>
-          <p className="text-slate-400 mt-1">Rules that run when tasks or findings change.</p>
+          <p className="text-slate-400 mt-1">{t('m08_rules_change')}</p>
         </div>
         <PermissionGate permission={Permission.MANAGE_PROJECTS}>
           <Button onClick={openCreate}>
-            <Plus className="w-4 h-4 mr-2" /> {t('add_rule') || 'Add rule'}
+            <Plus className="w-4 h-4 mr-2" /> {t('add_rule')}
           </Button>
         </PermissionGate>
       </div>
 
       {loading ? (
-        <p className="text-slate-500 py-8">Loading...</p>
+        <p className="text-slate-500 py-8">{t('m08_loading_rules')}</p>
       ) : rules.length === 0 ? (
         <GlassCard className="p-8 text-center">
-          <p className="text-slate-500 mb-4">No automation rules yet.</p>
+          <p className="text-slate-500 mb-4">{t('m08_no_rules')}</p>
           <PermissionGate permission={Permission.MANAGE_PROJECTS}>
-            <Button variant="secondary" onClick={openCreate}>Create your first rule</Button>
+            <Button variant="secondary" onClick={openCreate}>{t('m08_create_first_rule')}</Button>
           </PermissionGate>
         </GlassCard>
       ) : (
@@ -210,13 +210,13 @@ const Automations: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-white">{rule.name}</span>
                   {!rule.isActive && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-slate-700 text-slate-400">Disabled</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-slate-700 text-slate-400">{t('m08_disabled')}</span>
                   )}
                 </div>
                 <p className="text-sm text-slate-400 mt-0.5">
-                  When <strong>{rule.triggerEntity}</strong> is <strong>{rule.triggerEvent.toLowerCase().replace(/_/g, ' ')}</strong>
+                  {t('m08_when')} <strong>{rule.triggerEntity === 'TASK' ? t('task') : t('finding')}</strong> {t('m08_trigger_is')} <strong>{t(`m08_${rule.triggerEvent.toLowerCase()}`)}</strong>
                   {rule._count != null && rule._count.logs > 0 && (
-                    <span className="ml-2 text-slate-500">· {rule._count.logs} runs</span>
+                    <span className="ms-2 text-slate-500">· {rule._count.logs} {t('m08_runs')}</span>
                   )}
                 </p>
               </div>
@@ -225,7 +225,7 @@ const Automations: React.FC = () => {
                   type="button"
                   onClick={() => handleToggleActive(rule)}
                   className="p-2 text-slate-400 hover:text-cyan-400"
-                  title={rule.isActive ? 'Disable' : 'Enable'}
+                  title={rule.isActive ? t('m08_disable') : t('m08_enable')}
                 >
                   {rule.isActive ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
                 </button>
@@ -246,42 +246,42 @@ const Automations: React.FC = () => {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingRule ? (t('edit_rule') || 'Edit rule') : (t('add_rule') || 'Add rule')}
+        title={editingRule ? t('edit_rule') : t('add_rule')}
       >
         <div className="space-y-4">
           <div>
-            <Label>Name</Label>
+            <Label>{t('m08_name')}</Label>
             <Input
               value={form.name}
               onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))}
-              placeholder="e.g. Notify assignee when task assigned"
+              placeholder={t('m08_assignment_rule_example')}
               className="mt-1"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Trigger entity</Label>
+              <Label>{t('m08_entity')}</Label>
               <select
                 value={form.triggerEntity}
                 onChange={(e) => setForm(f => ({ ...f, triggerEntity: e.target.value, userIdField: e.target.value === 'FINDING' ? 'assignedToId' : 'assigneeId' }))}
                 className="mt-1 w-full rounded-lg bg-slate-800 border border-slate-600 text-slate-200 px-3 py-2"
               >
-                {TRIGGER_ENTITIES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {TRIGGER_ENTITIES.map(o => <option key={o.value} value={o.value}>{t(o.key)}</option>)}
               </select>
             </div>
             <div>
-              <Label>Trigger event</Label>
+              <Label>{t('m08_event')}</Label>
               <select
                 value={form.triggerEvent}
                 onChange={(e) => setForm(f => ({ ...f, triggerEvent: e.target.value }))}
                 className="mt-1 w-full rounded-lg bg-slate-800 border border-slate-600 text-slate-200 px-3 py-2"
               >
-                {TRIGGER_EVENTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {TRIGGER_EVENTS.map(o => <option key={o.value} value={o.value}>{t(o.key)}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <Label>Notification title template (use {'{{title}}'}, {'{{projectId}}'})</Label>
+            <Label>{t('m08_title_template')}</Label>
             <Input
               value={form.titleTemplate}
               onChange={(e) => setForm(f => ({ ...f, titleTemplate: e.target.value }))}
@@ -290,16 +290,16 @@ const Automations: React.FC = () => {
             />
           </div>
           <div>
-            <Label>Notification body template (optional)</Label>
+            <Label>{t('m08_body_template_optional')}</Label>
             <Input
               value={form.bodyTemplate}
               onChange={(e) => setForm(f => ({ ...f, bodyTemplate: e.target.value }))}
-              placeholder="e.g. Task {{title}} is now in progress"
+              placeholder={t('m08_body_template_example')}
               className="mt-1"
             />
           </div>
           <div>
-            <Label>Conditions (optional) — rule runs only when entity matches</Label>
+            <Label>{t('m08_conditions')}</Label>
             <div className="mt-1 space-y-2">
               {form.conditions.map((c, i) => (
                 <div key={i} className="flex gap-2 items-center">
@@ -309,7 +309,7 @@ const Automations: React.FC = () => {
                       ...f,
                       conditions: f.conditions.map((cc, j) => j === i ? { ...cc, field: e.target.value } : cc),
                     }))}
-                    placeholder="Field (e.g. status)"
+                    placeholder={t('m08_field_example')}
                     className="flex-1"
                   />
                   <Input
@@ -318,19 +318,19 @@ const Automations: React.FC = () => {
                       ...f,
                       conditions: f.conditions.map((cc, j) => j === i ? { ...cc, value: e.target.value } : cc),
                     }))}
-                    placeholder="Value"
+                    placeholder={t('m08_value')}
                     className="flex-1"
                   />
                   <button type="button" onClick={() => setForm(f => ({ ...f, conditions: f.conditions.filter((_, j) => j !== i) }))} className="text-rose-400 hover:text-rose-300 p-1">×</button>
                 </div>
               ))}
               <Button type="button" variant="outline" size="sm" onClick={() => setForm(f => ({ ...f, conditions: [...f.conditions, { field: '', value: '' }] }))}>
-                + Add condition
+                + {t('m08_add_condition')}
               </Button>
             </div>
           </div>
           <div>
-            <Label>User ID field (assigneeId for Task, assignedToId for Finding)</Label>
+            <Label>{t('m08_user_id_field')}</Label>
             <Input
               value={form.userIdField}
               onChange={(e) => setForm(f => ({ ...f, userIdField: e.target.value }))}
@@ -338,7 +338,7 @@ const Automations: React.FC = () => {
             />
           </div>
           <div>
-            <Label>Link URL template (optional)</Label>
+            <Label>{t('m08_link_template_optional')}</Label>
             <Input
               value={form.linkUrlTemplate}
               onChange={(e) => setForm(f => ({ ...f, linkUrlTemplate: e.target.value }))}
@@ -354,11 +354,11 @@ const Automations: React.FC = () => {
               onChange={(e) => setForm(f => ({ ...f, isActive: e.target.checked }))}
               className="rounded border-slate-600"
             />
-            <Label htmlFor="isActive">Active</Label>
+            <Label htmlFor="isActive">{t('m08_active')}</Label>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>{t('cancel')}</Button>
-            <Button onClick={handleSubmit}>{editingRule ? t('save') : (t('add_rule') || 'Add rule')}</Button>
+            <Button onClick={handleSubmit}>{editingRule ? t('save') : t('add_rule')}</Button>
           </div>
         </div>
       </Modal>

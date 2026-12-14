@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { GlassCard, Button } from '../ui/UIComponents';
 import { TasksTab } from './TasksTab';
 
@@ -6,12 +7,13 @@ import { TasksTab } from './TasksTab';
 export { TasksTab };
 
 // --- Placeholder Components for Missing Tabs ---
-const PlaceholderTab = ({ name }: { name: string }) => (
-    <GlassCard className="p-8 text-center">
-        <h3 className="text-xl font-bold text-slate-300 mb-2">{name} Tab</h3>
-        <p className="text-slate-500">This component is currently being restored. Please check back shortly.</p>
-    </GlassCard>
-);
+const PlaceholderTab = ({ name }: { name: string }) => {
+    const { t } = useTranslation();
+    return <GlassCard className="p-8 text-center">
+        <h3 className="text-xl font-bold text-slate-300 mb-2">{t(`m08_tab_${name.toLowerCase()}`)}</h3>
+        <p className="text-slate-500">{t('m08_tab_restoring')}</p>
+    </GlassCard>;
+};
 
 import { OverviewTab } from './OverviewTab';
 export { OverviewTab };

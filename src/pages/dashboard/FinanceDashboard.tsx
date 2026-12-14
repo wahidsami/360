@@ -77,7 +77,7 @@ export const FinanceDashboard: React.FC<{ role: Role }> = ({ role }) => {
                       <div className="text-right">
                          <p className="font-black text-slate-900 dark:text-slate-100">{inv.currency} {inv.amount.toLocaleString()}</p>
                          <div className="mt-1 flex justify-end">
-                            <Badge variant={inv.status === 'paid' ? 'success' : inv.status === 'sent' ? 'warning' : 'neutral'} size="sm">{inv.status}</Badge>
+                            <Badge variant={inv.status === 'paid' ? 'success' : inv.status === 'sent' ? 'warning' : 'neutral'} size="sm">{t(`m08_finance_${String(inv.status).toLowerCase()}`, { defaultValue: t('m08_finance_status') })}</Badge>
                          </div>
                       </div>
                    </div>

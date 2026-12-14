@@ -9,7 +9,7 @@ import { useAppDialog } from '../contexts/DialogContext';
 import { Modal } from '../components/ui/Modal';
 
 export const Findings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { alert } = useAppDialog();
   const [filterSeverity, setFilterSeverity] = useState('all');
@@ -45,8 +45,8 @@ export const Findings: React.FC = () => {
     e.preventDefault();
     setModalOpen(false);
     await alert({
-      title: 'Mock Action',
-      message: 'Finding created (Mock)',
+      title: t('m08_mock_action'),
+      message: t('m08_finding_created_mock'),
       confirmText: 'OK',
     });
   };
@@ -56,7 +56,7 @@ export const Findings: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold font-display text-white">{t('findings')}</h1>
-          <p className="text-slate-400">Security vulnerabilities and quality assurance tracker.</p>
+          <p className="text-slate-400">{t('m08_findings_subtitle')}</p>
         </div>
         <Button onClick={() => setModalOpen(true)} className="bg-rose-600 hover:bg-rose-700 border-rose-500/30 shadow-[0_0_15px_rgba(225,29,72,0.4)]">
           <Plus className="w-4 h-4 mr-2" /> {t('create_finding')}
@@ -67,7 +67,7 @@ export const Findings: React.FC = () => {
         <GlassCard className="p-4 border-rose-500/30 bg-rose-900/10">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-semibold text-rose-400 uppercase">Critical</p>
+              <p className="text-xs font-semibold text-rose-400 uppercase">{t('m08_critical')}</p>
               <p className="text-2xl font-bold text-white mt-1">{findings.filter(f => f.severity === 'critical').length}</p>
             </div>
             <ShieldAlert className="w-5 h-5 text-rose-500" />
@@ -76,7 +76,7 @@ export const Findings: React.FC = () => {
         <GlassCard className="p-4 border-[hsl(var(--brand-warning)/0.3)] bg-[hsl(var(--brand-warning)/0.1)]">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-semibold text-[hsl(var(--brand-warning))] uppercase">High Priority</p>
+              <p className="text-xs font-semibold text-[hsl(var(--brand-warning))] uppercase">{t('m08_high_priority')}</p>
               <p className="text-2xl font-bold text-white mt-1">{findings.filter(f => f.severity === 'high').length}</p>
             </div>
             <AlertCircle className="w-5 h-5 text-[hsl(var(--brand-warning))]" />
@@ -85,7 +85,7 @@ export const Findings: React.FC = () => {
         <GlassCard className="p-4">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-semibold text-slate-400 uppercase">Open Issues</p>
+              <p className="text-xs font-semibold text-slate-400 uppercase">{t('m08_open_issues')}</p>
               <p className="text-2xl font-bold text-white mt-1">{findings.filter(f => f.status === 'open').length}</p>
             </div>
             <AlertTriangle className="w-5 h-5 text-slate-500" />
@@ -94,7 +94,7 @@ export const Findings: React.FC = () => {
         <GlassCard className="p-4">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-semibold text-[hsl(var(--brand-success))] uppercase">Remediated</p>
+              <p className="text-xs font-semibold text-[hsl(var(--brand-success))] uppercase">{t('m08_remediated')}</p>
               <p className="text-2xl font-bold text-white mt-1">{findings.filter(f => f.status === 'closed').length}</p>
             </div>
             <CheckCircle2 className="w-5 h-5 text-[hsl(var(--brand-success))]" />
@@ -106,22 +106,22 @@ export const Findings: React.FC = () => {
         <div className="flex flex-wrap gap-4 items-center">
           <div className="flex items-center gap-2 text-slate-400">
             <Filter className="w-4 h-4" />
-            <span className="text-sm font-medium">Filters:</span>
+            <span className="text-sm font-medium">{t('m08_filters')}</span>
           </div>
           <div className="w-40">
             <Select value={filterSeverity} onChange={(e) => setFilterSeverity(e.target.value)} className="text-xs">
-              <option value="all">All Severities</option>
-              <option value="critical">Critical</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="all">{t('m08_all_severities')}</option>
+              <option value="critical">{t('m08_critical')}</option>
+              <option value="high">{t('high')}</option>
+              <option value="medium">{t('medium')}</option>
+              <option value="low">{t('low')}</option>
             </Select>
           </div>
           <div className="w-40">
             <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="text-xs">
-              <option value="all">All Statuses</option>
-              <option value="open">Open</option>
-              <option value="closed">Remediated</option>
+              <option value="all">{t('m08_all_statuses')}</option>
+              <option value="open">{t('m08_finding_status_open')}</option>
+              <option value="closed">{t('m08_finding_status_closed')}</option>
             </Select>
           </div>
         </div>
@@ -147,18 +147,18 @@ export const Findings: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 mt-1">
                       <span className="flex items-center gap-1 text-cyan-400">
                         <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                        {f.project?.name || 'Project'}
+                        {f.project?.name || t('project')}
                       </span>
                       <span>•</span>
                       <span className="text-xs">
-                        {f.createdAt ? new Date(f.createdAt).toLocaleDateString() : 'Date'}
+                        {f.createdAt ? new Date(f.createdAt).toLocaleDateString(i18n.language) : t('date')}
                       </span>
                       <span>•</span>
                       <span className="flex items-center gap-1">
                         <span className="w-4 h-4 rounded-full bg-slate-700 flex items-center justify-center text-[8px]">
-                          {(f.assignedTo?.name || 'U').charAt(0)}
+                          {(f.assignedTo?.name || t('unassigned')).charAt(0)}
                         </span>
-                        {f.assignedTo?.name || 'Unassigned'}
+                        {f.assignedTo?.name || t('unassigned')}
                       </span>
                     </div>
                   </div>
@@ -166,7 +166,7 @@ export const Findings: React.FC = () => {
 
                 <div className="flex items-center gap-4 pl-12 md:pl-0">
                   <Badge variant={f.status === 'open' ? 'danger' : f.status === 'closed' ? 'success' : 'warning'}>
-                    {f.status.toUpperCase()}
+                    {t(`m08_finding_status_${f.status}`, { defaultValue: t(f.status, { defaultValue: t('status') }) })}
                   </Badge>
                   <Button
                     variant="ghost"
@@ -183,7 +183,7 @@ export const Findings: React.FC = () => {
         ))}
         {filteredFindings.length === 0 && (
           <div className="p-12 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">
-            No findings match your criteria.
+            {t('m08_no_findings_match')}
           </div>
         )}
       </div>
@@ -196,7 +196,7 @@ export const Findings: React.FC = () => {
               value={newFinding.title}
               onChange={(e) => setNewFinding({ ...newFinding, title: e.target.value })}
               required
-              placeholder="e.g. SQL Injection Vulnerability"
+              placeholder={t('m08_finding_placeholder')}
             />
           </div>
           <div>
@@ -205,10 +205,10 @@ export const Findings: React.FC = () => {
               value={newFinding.severity}
               onChange={(e) => setNewFinding({ ...newFinding, severity: e.target.value })}
             >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="critical">Critical</option>
+              <option value="low">{t('low')}</option>
+              <option value="medium">{t('medium')}</option>
+              <option value="high">{t('high')}</option>
+              <option value="critical">{t('m08_critical')}</option>
             </Select>
           </div>
           <div>
@@ -217,7 +217,7 @@ export const Findings: React.FC = () => {
               rows={4}
               value={newFinding.description}
               onChange={(e) => setNewFinding({ ...newFinding, description: e.target.value })}
-              placeholder="Describe the issue..."
+              placeholder={t('m08_describe_issue')}
             />
           </div>
           <div className="flex justify-end gap-2 mt-6">

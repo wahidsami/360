@@ -177,7 +177,7 @@ export const MilestonesTab: React.FC<MilestonesTabProps> = ({ milestones, onUpse
                                                                 <p className={`text-sm font-semibold tracking-tight ${task.status === 'DONE' ? 'text-slate-500 line-through' : 'text-slate-700 dark:text-slate-200'}`}>{task.title}</p>
                                                                 <div className="flex items-center gap-2 mt-0.5">
                                                                     <span className={`text-[10px] font-black uppercase tracking-widest ${task.status === 'DONE' ? 'text-slate-600' : task.status === 'IN_PROGRESS' ? 'text-cyan-600' : 'text-slate-500'}`}>
-                                                                        {t(task.status.toLowerCase())}
+                                                {t(task.status.toLowerCase(), { defaultValue: t('m08_status') })}
                                                                     </span>
                                                                     {task.dueDate && (
                                                                         <span className={`text-[9px] font-bold ${isTaskOverdue ? 'text-rose-400' : 'text-slate-600'}`}>
@@ -188,7 +188,7 @@ export const MilestonesTab: React.FC<MilestonesTabProps> = ({ milestones, onUpse
                                                             </div>
                                                         </div>
                                                         <Badge variant={task.status === 'DONE' ? 'success' : 'neutral'} size="sm" className="opacity-0 group-hover/task:opacity-100 transition-opacity uppercase text-[9px]">
-                                                            {task.status}
+                                                            {t(task.status.toLowerCase(), { defaultValue: t('m08_status') })}
                                                         </Badge>
                                                     </div>
                                                 );

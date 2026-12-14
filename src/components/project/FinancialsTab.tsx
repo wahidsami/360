@@ -255,7 +255,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
             const { clientSecret } = await api.projects.createPaymentIntent(projectId, invoice.id);
             setPayClientSecret(clientSecret);
         } catch (e: any) {
-            toast.error(e?.message || t('could_not_start_payment'));
+            toast.error(t('could_not_start_payment'));
             setPayInvoice(null);
         } finally {
             setPayLoading(false);
@@ -269,7 +269,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
             toast.success(t('approval_requested'));
             loadApprovals();
         } catch (e) {
-            toast.error((e as Error).message);
+            toast.error(t('failed_update'));
         }
     };
 
@@ -283,7 +283,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
             setReviewComment('');
             loadApprovals();
         } catch (e) {
-            toast.error((e as Error).message);
+            toast.error(t('failed_update'));
         }
     };
 
@@ -398,7 +398,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
                                                             {overallStatus === 'PENDING' && <Badge variant="warning">{t('pending_approval')}{steps.length > 1 ? ` (${steps.findIndex((s: ApprovalInfo) => s.status === 'PENDING') + 1}/${steps.length})` : ''}</Badge>}
                                                             {overallStatus === 'APPROVED' && <Badge variant="success">{t('approved')}</Badge>}
                                                             {overallStatus === 'REJECTED' && <Badge variant="danger">{t('rejected')}</Badge>}
-                                                            <Badge variant={contract.status === 'active' ? 'success' : 'neutral'}>{contract.status}</Badge>
+                                                            <Badge variant={contract.status === 'active' ? 'success' : 'neutral'}>{t(`m08_finance_${String(contract.status).toLowerCase()}`, { defaultValue: t('m08_finance_status') })}</Badge>
                                                         </>
                                                     );
                                                 })()}
@@ -468,7 +468,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
                                                                 invoice.status?.toLowerCase() === 'paid' ? 'success' :
                                                                     invoice.status?.toLowerCase() === 'overdue' ? 'danger' :
                                                                         ['issued', 'sent'].includes(invoice.status?.toLowerCase() || '') ? 'warning' : 'neutral'
-                                                            }>{invoice.status?.toLowerCase()}</Badge>
+                                                            }>{t(`m08_finance_${String(invoice.status).toLowerCase()}`, { defaultValue: t('m08_finance_status') })}</Badge>
                                                         </>
                                                     );
                                                 })()}
@@ -521,7 +521,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
                                     </div>
                                     <div className="text-right">
                                         <p className="text-sm font-medium text-white">{formatSAR(i.amount)}</p>
-                                        <span className={`text-xs ${i.status === 'paid' ? 'text-[hsl(var(--brand-success))]' : i.status === 'overdue' ? 'text-rose-400' : 'text-[hsl(var(--brand-warning))]'}`}>{i.status}</span>
+                                        <span className={`text-xs ${i.status === 'paid' ? 'text-[hsl(var(--brand-success))]' : i.status === 'overdue' ? 'text-rose-400' : 'text-[hsl(var(--brand-warning))]'}`}>{t(`m08_finance_${String(i.status).toLowerCase()}`, { defaultValue: t('m08_finance_status') })}</span>
                                     </div>
                                 </div>
                             ))}
@@ -533,7 +533,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
                                 <div key={c.id} className="p-4 bg-slate-800/40 rounded border border-slate-700">
                                     <div className="flex justify-between mb-2">
                                         <span className="text-slate-300 font-medium">{c.title}</span>
-                                        <Badge size="sm" variant="info">{c.status}</Badge>
+                                        <Badge size="sm" variant="info">{t(`m08_finance_${String(c.status).toLowerCase()}`, { defaultValue: t('m08_finance_status') })}</Badge>
                                     </div>
                                     <div className="flex justify-between items-end">
                                         <div className="text-xs text-slate-500">
@@ -571,7 +571,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ contract: initialC
             {/* Invoice Modal */}
             <Modal isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} title={editingItem ? t('edit_invoice') : t('new_invoice')}>
                 <form onSubmit={handleCreateInvoice} className="space-y-4">
-                    <Input name="invoiceNumber" label={t('invoice_number')} placeholder="e.g. INV-2026-001" defaultValue={editingItem?.invoiceNumber} required />
+                    <Input name="invoiceNumber" label={t('invoice_number')} placeholder={t('m08_invoice_example')} defaultValue={editingItem?.invoiceNumber} required />
                     <div className="grid grid-cols-2 gap-4">
                         <Input name="amount" type="number" step="0.01" label={t('amount_sar')} defaultValue={editingItem?.amount} required />
                         <Input name="dueDate" type="date" label={t('due_date')} defaultValue={editingItem?.dueDate ? new Date(editingItem.dueDate).toISOString().split('T')[0] : ''} required />

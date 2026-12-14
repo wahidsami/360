@@ -391,17 +391,17 @@ export const Layout: React.FC = () => {
           {!isCollapsed && (
             <div className="p-4 flex items-center justify-center">
               {orgBranding?.logo ? (
-                <img src={orgBranding.logo} alt="Logo" className="logo max-w-[160px] dark:invert-0" />
+                <img src={orgBranding.logo} alt={t('m08_logo_alt')} className="logo max-w-[160px] dark:invert-0" />
               ) : (
                 <>
                   <img
                     src="/dgalogo.svg"
-                    alt="Digital Government Authority logo"
+                    alt={t('m08_dga_logo_alt')}
                     className="logo max-w-[160px] dark:hidden"
                   />
                   <img
                     src="/whitedgalogo.svg"
-                    alt="Digital Government Authority logo"
+                    alt={t('m08_dga_logo_alt')}
                     className="logo max-w-[160px] hidden dark:block"
                   />
                 </>
@@ -423,7 +423,7 @@ export const Layout: React.FC = () => {
 
           {knowledgeMenuItems.length > 0 && (
             <>
-              <SidebarSectionLabel label="Workspace" isCollapsed={isCollapsed} />
+              <SidebarSectionLabel label={t('m08_workspace_nav')} isCollapsed={isCollapsed} />
               {knowledgeMenuItems.map((item) => (
                 <SidebarItem key={item.to} {...item} onClick={() => setSidebarOpen(false)} isCollapsed={isCollapsed} />
               ))}
@@ -432,7 +432,7 @@ export const Layout: React.FC = () => {
 
           {adminToolItems.length > 0 && (
             <>
-              <SidebarSectionLabel label="Admin Tools" isCollapsed={isCollapsed} />
+              <SidebarSectionLabel label={t('m08_admin_tools')} isCollapsed={isCollapsed} />
               <div className="space-y-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-2 dark:border-slate-800 dark:bg-slate-900/40">
                 {adminToolItems.map((item) => (
                   <SidebarItem key={item.to} {...item} onClick={() => setSidebarOpen(false)} isCollapsed={isCollapsed} />
@@ -443,7 +443,7 @@ export const Layout: React.FC = () => {
 
           {adminManagementItems.length > 0 && (
             <>
-              <SidebarSectionLabel label="Administration" isCollapsed={isCollapsed} />
+              <SidebarSectionLabel label={t('m08_administration')} isCollapsed={isCollapsed} />
               {adminManagementItems.map((item) => (
                 <SidebarItem key={item.to} {...item} onClick={() => setSidebarOpen(false)} isCollapsed={isCollapsed} />
               ))}
@@ -457,7 +457,7 @@ export const Layout: React.FC = () => {
 
         <div className={`p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
           <div className={`flex items-center gap-3 ${isCollapsed ? 'p-2' : 'p-3'} rounded-2xl border border-slate-200 dark:border-slate-700/50 bg-white dark:bg-slate-800/30 w-full shadow-sm`}>
-            <img src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name}&background=0d9488&color=fff`} className={`${isCollapsed ? 'w-8 h-8' : 'w-10 h-10'} shrink-0 rounded-full border-2 border-slate-200 dark:border-slate-600`} alt="Profile" />
+            <img src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name}&background=0d9488&color=fff`} className={`${isCollapsed ? 'w-8 h-8' : 'w-10 h-10'} shrink-0 rounded-full border-2 border-slate-200 dark:border-slate-600`} alt={t('m08_profile_alt')} />
             {!isCollapsed && (
               <>
                 <div className="flex-1 min-w-0">

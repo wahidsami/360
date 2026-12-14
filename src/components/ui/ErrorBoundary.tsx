@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { Button, GlassCard } from "./UIComponents";
+import i18n from '@/services/i18n';
 
 interface Props {
     children?: ReactNode;
@@ -38,10 +39,9 @@ export class ErrorBoundary extends Component<Props, State> {
                         <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
                             <AlertTriangle className="w-8 h-8 text-rose-500" />
                         </div>
-                        <h2 className="text-2xl font-bold text-white mb-3">Something went wrong</h2>
+                        <h2 className="text-2xl font-bold text-white mb-3">{i18n.t('m08_error_boundary')}</h2>
                         <p className="text-slate-400 mb-8 text-sm leading-relaxed">
-                            We encountered an unexpected error. Don't worry, your data is safe.
-                            Try refreshing the page or navigating back home.
+                            {i18n.t('m08_unexpected_error_detail')}
                         </p>
 
                         {process.env.NODE_ENV === 'development' && this.state.error && (
@@ -57,14 +57,14 @@ export class ErrorBoundary extends Component<Props, State> {
                                 onClick={() => window.location.reload()}
                                 className="w-full"
                             >
-                                <RefreshCw className="w-4 h-4 mr-2" /> Refresh Page
+                                <RefreshCw className="w-4 h-4 mr-2" /> {i18n.t('m08_refresh_page')}
                             </Button>
                             <Button
                                 variant="ghost"
                                 onClick={() => window.location.href = '/'}
                                 className="w-full"
                             >
-                                <Home className="w-4 h-4 mr-2" /> Back to Home
+                                <Home className="w-4 h-4 mr-2" /> {i18n.t('m08_go_home')}
                             </Button>
                         </div>
                     </GlassCard>

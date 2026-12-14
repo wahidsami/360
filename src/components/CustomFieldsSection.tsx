@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Label } from './ui/UIComponents';
 import { api } from '@/services/api';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 
 export type CustomFieldItem = {
   fieldDefId: string;
@@ -26,6 +27,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
   readOnly = false,
   onValuesSaved,
 }) => {
+  const { t } = useTranslation();
   const [fields, setFields] = useState<CustomFieldItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dirty, setDirty] = useState<Record<string, string | number | boolean | null>>({});
@@ -38,7 +40,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
       setFields((list || []) as CustomFieldItem[]);
       setDirty({});
     } catch (e) {
-      console.error('Failed to load custom fields', e);
+      console.error(t('m08_failed_load_custom_fields'), e);
       setFields([]);
     } finally {
       setLoading(false);
@@ -58,18 +60,18 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
     setSaving(true);
     try {
       await api.customFields.setValues(entityType, entityId, dirty);
-      toast.success('Custom fields saved');
+      toast.success(t('m08_custom_fields_saved'));
       setDirty({});
       onValuesSaved?.();
       load();
     } catch (e) {
-      toast.error('Failed to save');
+      toast.error(t('failed_save'));
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <p className="text-slate-500 text-sm">Loading custom fields...</p>;
+  if (loading) return <p className="text-slate-500 text-sm">{t('m08_loading_custom_fields')}</p>;
   if (fields.length === 0) return null;
 
   const options = (opts: unknown): { value: string; label: string }[] => {
@@ -83,7 +85,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-medium text-slate-300">Custom fields</h4>
+        <h4 className="text-sm font-medium text-slate-300">{t('m08_custom_fields')}</h4>
         {!readOnly && Object.keys(dirty).length > 0 && (
           <button
             type="button"
@@ -91,7 +93,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
             disabled={saving}
             className="text-sm text-cyan-400 hover:text-cyan-300 disabled:opacity-50"
           >
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t('saving') : t('save')}
           </button>
         )}
       </div>
@@ -104,7 +106,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
               <Label>{f.label}{f.required && ' *'}</Label>
               {readOnly ? (
                 <div className="text-slate-200 text-sm py-1.5">
-                  {f.fieldType === 'CHECKBOX' ? (value === 'true' || value === true ? 'Yes' : 'No') : (value ?? '—')}
+                  {f.fieldType === 'CHECKBOX' ? (value === 'true' || value === true ? t('m08_yes') : t('m08_no')) : (value ?? '—')}
                 </div>
               ) : (
                 <>

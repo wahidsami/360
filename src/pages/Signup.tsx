@@ -4,9 +4,11 @@ import { Button } from '../components/ui/UIComponents';
 import { Building2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 
 const Signup: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { signupOrg } = useAuth();
   const [orgName, setOrgName] = useState('');
   const [orgSlug, setOrgSlug] = useState('');
@@ -33,11 +35,11 @@ const Signup: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 8) {
-      toast.error('Password must be at least 8 characters');
+      toast.error(t('m08_signup_password_short'));
       return;
     }
     if (password !== confirmPassword) {
-      toast.error('Passwords do not match');
+      toast.error(t('m08_signup_password_mismatch'));
       return;
     }
     setLoading(true);
@@ -49,10 +51,10 @@ const Signup: React.FC = () => {
         adminName.trim() || adminEmail.split('@')[0],
         password
       );
-      toast.success('Organization created. Welcome!');
+      toast.success(t('m08_signup_success'));
       navigate('/app/dashboard');
     } catch (err: any) {
-      toast.error(err.message || 'Sign up failed');
+      toast.error(t('m08_signup_failed'));
     } finally {
       setLoading(false);
     }
@@ -62,13 +64,13 @@ const Signup: React.FC = () => {
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-slate-900/40 backdrop-blur-xl border border-slate-700 rounded-2xl p-8">
         <Building2 className="w-12 h-12 text-cyan-500 mx-auto mb-4" />
-        <h2 className="text-xl font-bold text-white mb-2 text-center">Create your organization</h2>
+        <h2 className="text-xl font-bold text-white mb-2 text-center">{t('m08_signup_title')}</h2>
         <p className="text-slate-400 text-sm mb-6 text-center">
-          Set up a new workspace and become the first admin.
+          {t('m08_signup_intro')}
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Organization name</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_org_name')}</label>
             <input
               type="text"
               value={orgName}
@@ -80,9 +82,10 @@ const Signup: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Organization slug (URL-friendly)</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_org_slug')}</label>
             <input
               type="text"
+              dir="ltr"
               value={orgSlug}
               onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
               placeholder="acme-inc"
@@ -91,9 +94,10 @@ const Signup: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Your email</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_your_email')}</label>
             <input
               type="email"
+              dir="ltr"
               value={adminEmail}
               onChange={(e) => setAdminEmail(e.target.value)}
               placeholder="admin@acme.com"
@@ -102,7 +106,7 @@ const Signup: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Your name</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_your_name')}</label>
             <input
               type="text"
               value={adminName}
@@ -112,7 +116,7 @@ const Signup: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Password (min 8 characters)</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_password_min_eight')}</label>
             <input
               type="password"
               value={password}
@@ -124,7 +128,7 @@ const Signup: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Confirm password</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{t('m08_confirm_password_label')}</label>
             <input
               type="password"
               value={confirmPassword}
@@ -135,13 +139,13 @@ const Signup: React.FC = () => {
             />
           </div>
           <Button type="submit" disabled={loading} className="w-full">
-            {loading ? 'Creating…' : 'Create organization'}
+            {loading ? t('m08_creating') : t('m08_create_organization')}
           </Button>
         </form>
         <p className="mt-6 text-center text-sm text-slate-400">
-          Already have an account?{' '}
+          {t('m08_existing_account')}{' '}
           <Link to="/login" className="text-cyan-400 hover:text-cyan-300">
-            Log in
+            {t('m08_log_in')}
           </Link>
         </p>
       </div>

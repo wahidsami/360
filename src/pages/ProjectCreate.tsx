@@ -104,7 +104,7 @@ export const ProjectCreate: React.FC = () => {
       navigate(`/app/projects/${newProject.id}`);
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Failed to create project. Please check your inputs.');
+      setError(t('m08_project_save_error'));
     } finally {
       setLoading(false);
     }
@@ -116,7 +116,7 @@ export const ProjectCreate: React.FC = () => {
         <Button variant="ghost" onClick={handleGoBack}><ArrowLeft className="w-5 h-5" /></Button>
         <div>
           <h1 className="text-3xl font-bold font-display text-white">{t('create_project')}</h1>
-          <p className="text-slate-400">Initialize a new mission protocol.</p>
+          <p className="text-slate-400">{t('m08_project_protocol_intro')}</p>
         </div>
       </div>
 
@@ -126,13 +126,13 @@ export const ProjectCreate: React.FC = () => {
           <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4 flex items-start gap-3">
             <div className="text-rose-400 mt-0.5"><Save className="w-5 h-5" /></div> {/* Reusing icon for now or could import AlertCircle */}
             <div>
-              <h3 className="text-rose-200 font-semibold text-sm">Creation Failed</h3>
+              <h3 className="text-rose-200 font-semibold text-sm">{t('m08_creation_failed')}</h3>
               <p className="text-rose-300/80 text-xs">{error}</p>
             </div>
           </div>
         )}
 
-        <GlassCard title="Mission Parameters">
+        <GlassCard title={t('m08_project_parameters')}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
               <Label>{t('project_name')}</Label>
@@ -147,7 +147,7 @@ export const ProjectCreate: React.FC = () => {
                 disabled={!!preSelectedClientId}
                 className={preSelectedClientId ? 'opacity-70 cursor-not-allowed' : ''}
               >
-                <option value="">-- Select Client --</option>
+                <option value="">{t('m08_select_client')}</option>
                 {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </div>
@@ -176,8 +176,8 @@ export const ProjectCreate: React.FC = () => {
         </GlassCard>
 
         <WorkspaceTemplateSelector
-          title="Workspace Template"
-          description="Choose how the client will experience project tabs and overview sections when this project is created."
+          title={t('m08_workspace_template')}
+          description={t('m08_workspace_template_create_desc')}
           options={workspaceOptions}
           selectedOptionId={selectedWorkspaceOptionId}
           onChange={setSelectedWorkspaceOptionId}
@@ -192,7 +192,7 @@ export const ProjectCreate: React.FC = () => {
           </Button>
           <Button type="submit" disabled={loading} className="min-w-[10.5rem] whitespace-nowrap sm:w-auto">
             <Save className="w-4 h-4 mr-2 shrink-0" />
-            {loading ? 'Initializing...' : t('create_project')}
+            {loading ? t('m08_initializing') : t('create_project')}
           </Button>
         </div>
       </form>

@@ -23,7 +23,7 @@ interface RichFinding extends Finding {
 
 
 export const FindingDetails: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { findingId } = useParams();
   const { openAI, setContext } = useAI();
@@ -78,7 +78,7 @@ export const FindingDetails: React.FC = () => {
           ...basicFinding,
           projectName: basicFinding.project?.name || 'Unknown Project',
           clientName: basicFinding.project?.client?.name || 'Unknown Client',
-          created: basicFinding.createdAt ? new Date(basicFinding.createdAt).toLocaleString() : 'Unknown',
+          created: basicFinding.createdAt ? new Date(basicFinding.createdAt).toLocaleString(i18n.language) : t('m08_unknown'),
         });
         setComments(commentData);
 
@@ -232,7 +232,7 @@ export const FindingDetails: React.FC = () => {
     try {
       const success = await api.findings.deleteFile(findingId, fileId);
       if (success) {
-        toast.success('Evidence deleted');
+        toast.success(t('m08_evidence_deleted'));
         // Refresh evidence list
         const refreshed = await api.findings.get(findingId);
         if (refreshed) {
@@ -247,8 +247,8 @@ export const FindingDetails: React.FC = () => {
     }
   };
 
-  if (loading) return <div className="p-12 text-center text-slate-500">Loading intelligence...</div>;
-  if (!finding) return <div className="p-12 text-center text-slate-500">Finding not found.</div>;
+  if (loading) return <div role="status" className="p-12 text-center text-slate-500">{t('m08_finding_loading')}</div>;
+  if (!finding) return <div className="p-12 text-center text-slate-500">{t('m08_finding_not_found')}</div>;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -261,7 +261,7 @@ export const FindingDetails: React.FC = () => {
           <div>
             <div className="flex items-center gap-3">
               <Badge variant={finding.severity === 'critical' ? 'danger' : finding.severity === 'high' ? 'warning' : 'info'}>
-                {finding.severity.toUpperCase()}
+                {t(`m08_${finding.severity.toLowerCase()}`, { defaultValue: t('severity') })}
               </Badge>
               <span className="text-slate-500 text-sm font-mono">#{finding.id}</span>
             </div>
@@ -344,7 +344,7 @@ export const FindingDetails: React.FC = () => {
             <div className="space-y-4 text-sm">
               <div className="flex justify-between border-b border-slate-700/50 pb-2">
                 <span className="text-slate-400">{t('label_status')}</span>
-                <Badge variant={finding.status === 'open' ? 'danger' : finding.status === 'closed' ? 'success' : finding.status === 'blocked' ? 'danger' : 'warning'}>{finding.status.toUpperCase()}</Badge>
+                <Badge variant={finding.status === 'open' ? 'danger' : finding.status === 'closed' ? 'success' : finding.status === 'blocked' ? 'danger' : 'warning'}>{t(`m08_status_${finding.status.toLowerCase()}`, { defaultValue: t('status') })}</Badge>
               </div>
               <div className="flex justify-between border-b border-slate-700/50 pb-2">
                 <span className="text-slate-400">{t('label_project')}</span>
@@ -379,13 +379,13 @@ export const FindingDetails: React.FC = () => {
                       value={finding.status}
                       onChange={(e) => handleStatusUpdate(e.target.value)}
                     >
-                      <option value="open">Open</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="in_review">In Review</option>
-                      <option value="ready_for_testing">Ready for Testing</option>
-                      <option value="blocked">Blocked</option>
-                      <option value="closed">Closed</option>
-                      <option value="dismissed">Dismissed</option>
+                      <option value="open">{t('m08_status_open')}</option>
+                      <option value="in_progress">{t('m08_status_in_progress')}</option>
+                      <option value="in_review">{t('m08_status_in_review')}</option>
+                      <option value="ready_for_testing">{t('m08_status_ready_for_testing')}</option>
+                      <option value="blocked">{t('m08_status_blocked')}</option>
+                      <option value="closed">{t('m08_status_closed')}</option>
+                      <option value="dismissed">{t('m08_status_dismissed')}</option>
                     </Select>
                   </div>
 
@@ -396,10 +396,10 @@ export const FindingDetails: React.FC = () => {
                       value={finding.severity}
                       onChange={(e) => handleSeverityUpdate(e.target.value)}
                     >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="critical">Critical</option>
+                      <option value="low">{t('low')}</option>
+                      <option value="medium">{t('medium')}</option>
+                      <option value="high">{t('high')}</option>
+                      <option value="critical">{t('m08_critical')}</option>
                     </Select>
                   </div>
 
@@ -434,11 +434,11 @@ export const FindingDetails: React.FC = () => {
                     <span className="text-xs text-slate-300 truncate" title={file.filename}>{file.filename}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => handleFileAction(file.id)} title="Download">
+                    <button onClick={() => handleFileAction(file.id)} title={t('m08_download')} aria-label={t('m08_download')}>
                       <Download className="w-3 h-3 text-slate-500 cursor-pointer hover:text-white" />
                     </button>
                     {isInternalRole(user?.role) && (
-                      <button onClick={() => handleDeleteFile(file.id)} title="Delete">
+                      <button onClick={() => handleDeleteFile(file.id)} title={t('delete_btn')} aria-label={t('delete_btn')}>
                         <Trash2 className="w-3 h-3 text-slate-500 cursor-pointer hover:text-red-400" />
                       </button>
                     )}
@@ -517,7 +517,7 @@ export const FindingDetails: React.FC = () => {
                   />
                 ) : (
                   <p className="text-slate-300 leading-relaxed text-sm">
-                    {finding.impact || "No impact information provided."}
+                    {finding.impact || t('m08_no_impact')}
                   </p>
                 )}
               </GlassCard>
@@ -538,7 +538,7 @@ export const FindingDetails: React.FC = () => {
                       />
                     ) : (
                       <p className="text-rose-200/80 mt-1 text-sm leading-relaxed">
-                        {finding.remediation || "No remediation steps provided."}
+                        {finding.remediation || t('m08_no_remediation')}
                       </p>
                     )}
                   </div>
@@ -558,9 +558,9 @@ export const FindingDetails: React.FC = () => {
                       <div>
                         <p className="text-sm font-medium text-slate-200">{formatTimelineAction(event.action)}</p>
                         {event.detail && <p className="text-xs text-slate-400 mt-0.5">{event.detail}</p>}
-                        <p className="text-xs text-slate-500 mt-1">by {event.user}</p>
+                        <p className="text-xs text-slate-500 mt-1">{t('m08_by')} {event.user}</p>
                       </div>
-                      <span className="text-xs text-slate-600">{new Date(event.date).toLocaleString()}</span>
+                      <span className="text-xs text-slate-600">{new Date(event.date).toLocaleString(i18n.language)}</span>
                     </div>
                   </div>
                 ))}
@@ -587,7 +587,7 @@ export const FindingDetails: React.FC = () => {
                               <span className="text-sm font-bold text-cyan-400">{thread.author?.name}</span>
                               <Badge variant="neutral" className="py-0 px-1.5 text-[10px]">{thread.author?.role}</Badge>
                             </div>
-                            <span className="text-[10px] text-slate-500">{new Date(thread.createdAt).toLocaleString()}</span>
+                            <span className="text-[10px] text-slate-500">{new Date(thread.createdAt).toLocaleString(i18n.language)}</span>
                           </div>
                           <p className="text-sm text-slate-300">{thread.content}</p>
                         </div>
@@ -608,9 +608,9 @@ export const FindingDetails: React.FC = () => {
                             <div className="flex justify-between items-center mb-1">
                               <div className="flex items-center gap-2">
                                 <span className={`text-sm font-bold ${reply.author?.role?.includes('CLIENT') ? 'text-[hsl(var(--brand-warning))]' : 'text-slate-200'}`}>{reply.author?.name}</span>
-                                {reply.author?.role?.includes('CLIENT') && <Badge variant="warning" className="py-0 px-1.5 text-[10px]">Client</Badge>}
+                                {reply.author?.role?.includes('CLIENT') && <Badge variant="warning" className="py-0 px-1.5 text-[10px]">{t('m08_client_role')}</Badge>}
                               </div>
-                              <span className="text-[10px] text-slate-500">{new Date(reply.createdAt).toLocaleString()}</span>
+                              <span className="text-[10px] text-slate-500">{new Date(reply.createdAt).toLocaleString(i18n.language)}</span>
                             </div>
                             <p className="text-sm text-slate-300">{reply.content}</p>
                           </div>

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Project, Milestone, Task, ProjectReadiness, ReadinessAction, Role } from '@/types';
 import { GlassCard, Badge, Button } from '../ui/UIComponents';
 import { Activity, Flag, ArrowRight, CheckCircle, AlertCircle, PlusCircle } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface OverviewTabProps {
@@ -31,7 +30,17 @@ interface OverviewTabProps {
 }
 
 // --- NEW SUB-COMPONENTS ---
+function relativeActivityTime(date: Date, language: string) {
+    const elapsed = (date.getTime() - Date.now()) / 1000;
+    const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
+    const unit = units.find(([, seconds]) => Math.abs(elapsed) >= seconds);
+    const formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+    if (!unit) return formatter.format(Math.round(elapsed), 'second');
+    return formatter.format(Math.round(elapsed / unit[1]), unit[0]);
+}
+
 function ChecklistSection({ title, items, isComplete, onAction, onNavigate }: { title: string, items: any[], isComplete: boolean, onAction?: any, onNavigate?: any }) {
+    const { t, i18n } = useTranslation();
     const [isExpanded, setIsExpanded] = React.useState(!isComplete);
 
     return (
@@ -57,11 +66,11 @@ function ChecklistSection({ title, items, isComplete, onAction, onNavigate }: { 
                             <div className="shrink-0">
                                 {item.status === 'complete' ? <CheckCircle className="w-3 h-3 text-slate-400" /> : <AlertCircle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />}
                             </div>
-                            <div className="flex-grow flex justify-between items-center break-all text-left">
+                <div className="flex-grow flex justify-between items-center break-all text-start">
                                 <span className={`text-[10px] font-bold tracking-wider ${item.status === 'complete' ? 'text-slate-400' : item.status === 'missing' && item.type === 'required' ? 'text-rose-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{item.label}</span>
                                 {item.action && item.status !== 'complete' && (
                                     <Button variant="ghost" size="sm" className="h-6 text-[9px] uppercase font-black text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300 px-2" onClick={(e) => { e.stopPropagation(); if (item.action.type === 'navigate_tab') { onNavigate?.(item.action.target); } else { onAction?.(item.action); } }}>
-                                        Fix &rarr;
+                                        {t('m08_fix')} →
                                     </Button>
                                 )}
                             </div>
@@ -74,6 +83,7 @@ function ChecklistSection({ title, items, isComplete, onAction, onNavigate }: { 
 }
 
 function ActivityFeed({ activities }: { activities: any[] }) {
+    const { t, i18n } = useTranslation();
     const condensedActivities = React.useMemo(() => {
         const grouped: Array<any & { count: number; groupKey: string }> = [];
 
@@ -103,7 +113,7 @@ function ActivityFeed({ activities }: { activities: any[] }) {
 
     return (
         <GlassCard className="p-6 border-slate-200 dark:border-slate-800 bg-white">
-            <h4 className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">RECENT ACTIVITY</h4>
+            <h4 className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">{t('m08_activity_recent')}</h4>
             <div className="space-y-4 max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 pr-2">
                 {condensedActivities.map(activity => (
                     <div key={activity.id} className="flex gap-3 text-sm">
@@ -112,18 +122,18 @@ function ActivityFeed({ activities }: { activities: any[] }) {
                         </div>
                         <div className="flex-grow">
                             <div className="flex items-center justify-between gap-3">
-                                <p className="text-[10px] text-slate-400 mb-0.5 font-bold uppercase tracking-tighter">{formatDistanceToNow(new Date(activity.createdAt || activity.timestamp || Date.now()), { addSuffix: true })}</p>
+                                <p className="text-[10px] text-slate-400 mb-0.5 font-bold uppercase tracking-tighter">{relativeActivityTime(new Date(activity.createdAt || activity.timestamp || Date.now()), i18n.language)}</p>
                                 {activity.count > 1 && (
                                     <Badge variant="neutral" className="text-[9px] px-1.5 py-0.5 font-black uppercase tracking-widest">
                                         x{activity.count}
                                     </Badge>
                                 )}
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-normal">{activity.description || 'Action performed'}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-normal">{activity.description || t('m08_action_performed')}</p>
                         </div>
                     </div>
                 ))}
-                {condensedActivities.length === 0 && <p className="text-xs text-slate-500 italic text-center py-4">No recent activity.</p>}
+                {condensedActivities.length === 0 && <p className="text-xs text-slate-500 italic text-center py-4">{t('m08_no_recent_activity')}</p>}
             </div>
         </GlassCard>
     );
@@ -140,7 +150,7 @@ function calculateVelocity(tasks: any[]) {
 }
 
 function PredictiveInsights({ project, tasks, milestones, metrics }: { project: any, tasks: any[], milestones: any[], metrics: any }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const insights = React.useMemo(() => {
         const predictions: any[] = [];
 
@@ -160,8 +170,8 @@ function PredictiveInsights({ project, tasks, milestones, metrics }: { project: 
                 predictions.push({
                     type: 'schedule_risk',
                     severity: variance > 14 ? 'high' : 'medium',
-                    message: `At current velocity, projected completion: ${projectedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`,
-                    impact: `${variance} days late`,
+                    message: t('m08_at_current_velocity', { date: projectedDate.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric', year: 'numeric' }) }),
+                    impact: t('m08_days_late', { count: variance }),
                     icon: '📊'
                 });
             }
@@ -178,14 +188,14 @@ function PredictiveInsights({ project, tasks, milestones, metrics }: { project: 
             predictions.push({
                 type: 'assignment_gap',
                 severity: 'medium',
-                message: `${unassignedTasks.length} unassigned tasks blocking ${dependentTasks.length} dependent items`,
-                impact: 'Work cannot proceed',
+                message: t('m08_unassigned_blocking', { count: unassignedTasks.length, dependent: dependentTasks.length }),
+                impact: t('m08_work_cannot_proceed'),
                 icon: '👤'
             });
         }
 
         return predictions;
-    }, [project, tasks, milestones, metrics]);
+    }, [project, tasks, milestones, metrics, t, i18n.language]);
 
     if (insights.length === 0) return null;
 
@@ -275,7 +285,7 @@ function QuickActionsPanel({ project, onNavigate, onAction, onRefresh, overdueCo
 }
 
 export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }> = ({ project, stats, tasks = [], findings = [], milestones = [], onAction, onNavigate, onRefresh, allowedTabs = [], readiness, metrics, activity = [], hiddenOverviewSections = [] }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const hiddenOverviewSectionSet = React.useMemo(() => new Set(hiddenOverviewSections), [hiddenOverviewSections]);
     const showSection = React.useCallback((sectionId: string) => !hiddenOverviewSectionSet.has(sectionId), [hiddenOverviewSectionSet]);
     const canSee = (tabId: string) => allowedTabs.includes(tabId);
@@ -297,10 +307,10 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
         const due = new Date(date);
         due.setHours(23, 59, 59, 999);
         const days = Math.ceil((due.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-        if (days === 0) return 'today';
-        if (days === 1) return 'tomorrow';
-        if (days > 1 && days < 7) return `in ${days} days`;
-        return new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        if (days === 0) return t('m08_today');
+        if (days === 1) return t('m08_tomorrow');
+        if (days > 1 && days < 7) return t('m08_in_days', { count: days });
+        return new Date(date).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
     };
 
     const taskPreviews = (tasks || [])
@@ -308,7 +318,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
         .map(t => {
             let isOverdue = false;
             let daysRef = Infinity;
-            let dueText = 'No due date';
+            let dueText = t('m08_no_due_date');
 
             if (t.dueDate) {
                 const due = new Date(t.dueDate);
@@ -320,9 +330,9 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
 
                 if (isOverdue) {
                     const daysLate = Math.ceil(Math.abs(daysRef));
-                    dueText = `${daysLate} day${daysLate === 1 ? '' : 's'} late`;
+                    dueText = t('m08_days_late', { count: daysLate });
                 } else {
-                    dueText = `Due ${formatRelativeDate(t.dueDate)}`;
+                    dueText = t('m08_due_date_label', { date: formatRelativeDate(t.dueDate) });
                 }
             }
 
@@ -338,10 +348,10 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
     const completedMilestones = stats?.completedMilestones || 0;
     const atRiskMilestones = stats?.atRiskMilestones || 0;
     const milestoneRiskLabel = atRiskMilestones > 0
-        ? `${atRiskMilestones} at risk`
+        ? t('m08_at_risk_count', { count: atRiskMilestones })
         : milestoneCount > 0
-            ? `${completedMilestones}/${milestoneCount} done`
-            : 'No milestones';
+            ? t('m08_milestones_done_count', { completed: completedMilestones, total: milestoneCount })
+            : t('m08_no_milestones');
 
     const findingCount = stats?.findingCount || 0;
     const unresolvedFindings = stats?.unresolvedFindings || 0;
@@ -407,7 +417,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                 <Activity className="w-8 h-8" />
                             </div>
                             <Badge variant={project.status === 'in_progress' ? 'info' : project.status === 'completed' ? 'success' : 'neutral'} className="px-3 py-1 text-xs uppercase tracking-widest font-black">
-                                {t(`status_${project.status.toLowerCase()}`, { defaultValue: project.status.replace(/_/g, ' ') })}
+                                {t(`status_${project.status.toLowerCase()}`, { defaultValue: t('status') })}
                             </Badge>
                             <p className="text-[10px] text-cyan-400/60 font-bold mt-2 uppercase tracking-tighter">{t('current_status')}</p>
                         </div>
@@ -420,7 +430,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                         {t('stage')}: <span className="text-cyan-600 dark:text-cyan-400">{t(`stage_${(readiness?.stage || 'SETUP').toLowerCase()}`).toUpperCase()}</span>
                                     </h2>
                                     <p className="text-sm text-slate-600 dark:text-slate-400 font-medium">
-                                        {t(`stage_desc_${(readiness?.stage || 'SETUP').toLowerCase()}`, { defaultValue: readiness?.stageExplanation || 'Initial project parameters and team setup required.' })}
+                                        {t(`stage_desc_${(readiness?.stage || 'SETUP').toLowerCase()}`, { defaultValue: t('stage_desc_setup') })}
                                     </p>
                                 </div>
 
@@ -480,7 +490,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                 {showSection('readiness_checklist') && (
                     <GlassCard className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 flex flex-col gap-4">
                         <div className="border-t border-slate-200 dark:border-slate-800 pt-4">
-                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Checklist</h4>
+                                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">{t('m08_checklist')}</h4>
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                                 {readinessSections.coreItems.length > 0 && <ChecklistSection
                                       title={t('core_setup')}
@@ -529,9 +539,9 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
 
                     <div className="space-y-3 mb-5">
                         <div className="flex h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden shadow-inner">
-                            <div className="bg-[hsl(var(--brand-success))] transition-all duration-500" style={{ width: `${(completedTasks / (taskCount || 1)) * 100}%` }} title="Done" />
-                            <div className="bg-blue-500 transition-all duration-500" style={{ width: `${(activeTasks / (taskCount || 1)) * 100}%` }} title="Active" />
-                            <div className="bg-rose-500 transition-all duration-500" style={{ width: `${(overdueTasks / (taskCount || 1)) * 100}%` }} title="Overdue" />
+                            <div className="bg-[hsl(var(--brand-success))] transition-all duration-500" style={{ width: `${(completedTasks / (taskCount || 1)) * 100}%` }} title={t('done')} />
+                            <div className="bg-blue-500 transition-all duration-500" style={{ width: `${(activeTasks / (taskCount || 1)) * 100}%` }} title={t('active')} />
+                            <div className="bg-rose-500 transition-all duration-500" style={{ width: `${(overdueTasks / (taskCount || 1)) * 100}%` }} title={t('overdue')} />
                         </div>
                         <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">
                             <span className="text-[hsl(var(--brand-success))] dark:text-[hsl(var(--brand-success)/0.8)]">{completedTasks} D</span>
@@ -547,15 +557,15 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                     <Flag className="w-4 h-4" />
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Milestones</p>
+                                    <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">{t('m08_milestones')}</p>
                                     <p className="text-sm font-black text-slate-900 dark:text-white">{milestoneCount}</p>
                                 </div>
                             </div>
-                            <div className="text-right">
+                            <div className="text-end">
                                 <p className={`text-[10px] font-black uppercase tracking-widest ${atRiskMilestones > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
                                     {milestoneRiskLabel}
                                 </p>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">{completedMilestones} completed</p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">{completedMilestones} {t('m08_completed')}</p>
                             </div>
                         </div>
                     </div>
@@ -565,7 +575,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                             <div key={task.id} className={`flex flex-col gap-1 text-xs p-2.5 rounded-xl border transition-all ${task.isOverdue ? 'bg-rose-50 dark:bg-rose-500/5 border-rose-100 dark:border-rose-500/10' : 'bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-700/50 hover:border-slate-200'}`}>
                                 <span className={`font-bold truncate ${task.isOverdue ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}>{task.title}</span>
                                 <div className="flex items-center justify-between mt-1">
-                                    <span className="text-[10px] text-slate-500 dark:text-slate-500 font-medium truncate max-w-[100px] opacity-80">{task.assigneeName || task.assignee?.name || 'Unassigned'}</span>
+                                    <span className="text-[10px] text-slate-500 dark:text-slate-500 font-medium truncate max-w-[100px] opacity-80">{task.assigneeName || task.assignee?.name || t('m08_unassigned')}</span>
                                     <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded ${task.isOverdue ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400' : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}`}>
                                         {task.dueText}
                                     </span>
@@ -576,7 +586,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
 
                     {taskPreviews.length > 3 && canSee('tasks') && (
                         <div className="mt-4 text-center">
-                            <span className="text-[10px] text-cyan-600 dark:text-cyan-500/80 hover:text-cyan-700 font-black uppercase tracking-widest group-hover:underline">View all {taskPreviews.length} tasks &rarr;</span>
+                            <span className="text-[10px] text-cyan-600 dark:text-cyan-500/80 hover:text-cyan-700 font-black uppercase tracking-widest group-hover:underline">{t('m08_view_all_tasks', { count: taskPreviews.length })}</span>
                         </div>
                     )}
                 </GlassCard>
@@ -601,17 +611,17 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                         <div className="mb-4 rounded-xl border border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 p-3">
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-rose-500 dark:text-rose-400 mb-1">Critical Alert</p>
-                                    <p className="text-sm font-black text-rose-700 dark:text-rose-300">{criticalFindingCount} critical finding{criticalFindingCount === 1 ? '' : 's'} need attention</p>
+                                    <p className="text-[9px] font-black uppercase tracking-widest text-rose-500 dark:text-rose-400 mb-1">{t('m08_critical_alert')}</p>
+                                    <p className="text-sm font-black text-rose-700 dark:text-rose-300">{t('m08_findings_need_attention', { count: criticalFindingCount })}</p>
                                     <p className="text-xs text-rose-700/80 dark:text-rose-300/80 truncate mt-1">
-                                        {mostCriticalFinding?.title || criticalFindingAlert?.description || 'Review critical findings and unblock the team.'}
+                                        {mostCriticalFinding?.title || criticalFindingAlert?.description || t('m08_review_critical_findings')}
                                     </p>
                                     {criticalFindingAlert?.details?.recommendation && (
                                         <p className="text-[10px] font-bold text-rose-700 dark:text-rose-300 mt-2">{criticalFindingAlert.details.recommendation}</p>
                                     )}
                                 </div>
                                 <Badge variant="danger" className="text-[9px] px-1.5 py-0.5 font-black uppercase tracking-widest">
-                                    Act now
+                                    {t('m08_act_now')}
                                 </Badge>
                             </div>
                         </div>
@@ -623,7 +633,7 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                 <CheckCircle className="w-7 h-7 text-[hsl(var(--brand-success))] dark:text-[hsl(var(--brand-success))]" />
                             </div>
                             <p className="text-base font-black text-[hsl(var(--brand-success))] dark:text-[hsl(var(--brand-success))] mb-1">{t('clean_state')}</p>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{resolvedFindings} resolved historically</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{resolvedFindings} {t('m08_resolved_historically')}</p>
                         </div>
                     ) : (
                         <>
@@ -632,46 +642,46 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                     <div className="flex items-center gap-3">
                                         <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.4)]" />
                                         <span className="text-sm font-black text-rose-700 dark:text-rose-400 w-6">{findingsBySeverity.CRITICAL}</span>
-                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">Critical</span>
+                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">{t('m08_critical')}</span>
                                     </div>
                                 )}
                                 {findingsBySeverity.HIGH && findingsBySeverity.HIGH > 0 && (
                                     <div className="flex items-center gap-3">
                                         <div className="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.4)]" />
                                         <span className="text-sm font-black text-orange-700 dark:text-orange-400 w-6">{findingsBySeverity.HIGH}</span>
-                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">High</span>
+                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">{t('high')}</span>
                                     </div>
                                 )}
                                 {findingsBySeverity.MEDIUM && findingsBySeverity.MEDIUM > 0 && (
                                     <div className="flex items-center gap-3">
                                         <div className="w-2.5 h-2.5 rounded-full bg-[hsl(var(--brand-warning))]" />
                                         <span className="text-sm font-black text-[hsl(var(--brand-warning))] dark:text-[hsl(var(--brand-warning))] w-6">{findingsBySeverity.MEDIUM}</span>
-                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">Medium</span>
+                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">{t('medium')}</span>
                                     </div>
                                 )}
                                 {findingsBySeverity.LOW && findingsBySeverity.LOW > 0 && (
                                     <div className="flex items-center gap-3">
                                         <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
                                         <span className="text-sm font-black text-blue-700 dark:text-blue-400 w-6">{findingsBySeverity.LOW}</span>
-                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">Low</span>
+                                        <span className="text-[10px] uppercase font-black text-slate-500 dark:text-slate-400 tracking-widest">{t('low')}</span>
                                     </div>
                                 )}
                             </div>
 
                             {mostCriticalFinding && (
                                 <div className="mt-auto bg-slate-800/40 border border-slate-700/60 rounded-lg p-3">
-                                    <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Oldest / Most Severe</p>
+                                    <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">{t('m08_oldest_most_severe')}</p>
                                     <p className="text-xs font-semibold text-slate-300 truncate mb-2">{mostCriticalFinding.title}</p>
                                     <div className="flex justify-between items-center text-[9px] text-slate-500 font-medium">
-                                        <span className="truncate max-w-[100px]">Assigned: {mostCriticalFinding.assignedToName || mostCriticalFinding.assignedTo?.name || 'Unassigned'}</span>
-                                        <span>Age: {mostCriticalFinding.createdAt ? Math.floor((Date.now() - new Date(mostCriticalFinding.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0}d</span>
+                                        <span className="truncate max-w-[100px]">{t('m08_assigned_to')} {mostCriticalFinding.assignedToName || mostCriticalFinding.assignedTo?.name || t('m08_unassigned')}</span>
+                                        <span>{t('m08_age_days', { count: mostCriticalFinding.createdAt ? Math.floor((Date.now() - new Date(mostCriticalFinding.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0 })}</span>
                                     </div>
                                 </div>
                             )}
 
                             {canSee('findings') && (
                                 <div className="mt-4 text-center">
-                                    <span className="text-[10px] text-cyan-500/80 hover:text-cyan-400 font-bold uppercase tracking-wider group-hover:underline">View all findings &rarr;</span>
+                                    <span className="text-[10px] text-cyan-500/80 hover:text-cyan-400 font-bold uppercase tracking-wider group-hover:underline">{t('m08_view_findings')}</span>
                                 </div>
                             )}
                         </>
@@ -690,17 +700,17 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                 <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
                                     <Activity className="w-4 h-4 text-blue-500" /> {t('team_capacity')}
                                 </h3>
-                                {highLoadMembers.length > 0 && <Badge variant="danger" className="text-[9px] px-1.5 py-0.5 shadow-sm">{highLoadMembers.length} High Load</Badge>}
+                                {highLoadMembers.length > 0 && <Badge variant="danger" className="text-[9px] px-1.5 py-0.5 shadow-sm">{highLoadMembers.length} {t('m08_high_load')}</Badge>}
                             </div>
 
                             {capacityMembers.length > 0 ? (
                             <>
-                            <table className="w-full text-left border-collapse mb-1">
+                            <table className="w-full text-start border-collapse mb-1">
                                 <thead>
                                     <tr className="border-b border-slate-800 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                                        <th className="pb-2 font-medium">Member</th>
-                                        <th className="pb-2 font-medium text-center">Tasks</th>
-                                        <th className="pb-2 font-medium text-right">Status</th>
+                                        <th className="pb-2 font-medium">{t('m08_member')}</th>
+                                        <th className="pb-2 font-medium text-center">{t('m08_tasks')}</th>
+                                        <th className="pb-2 font-medium text-end">{t('status')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -716,11 +726,11 @@ export const OverviewTab: React.FC<OverviewTabProps & { onRefresh?: () => void }
                                         };
                                         const getStatusLabel = (status: string) => {
                                             switch (status) {
-                                                case 'high': return '🔴 High';
-                                                case 'medium': return '🟡 Medium';
-                                                case 'low': return '🟢 Low';
-                                                case 'available': return '⚪ Available';
-                                                default: return '⚪ Unknown';
+                                                case 'high': return t('m08_capacity_high');
+                                                case 'medium': return t('m08_capacity_medium');
+                                                case 'low': return t('m08_capacity_low');
+                                                case 'available': return t('m08_capacity_available');
+                                                default: return t('m08_capacity_unknown');
                                             }
                                         };
                                         const statusColor = getStatusColor(member.status);

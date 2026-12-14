@@ -7,7 +7,7 @@ import {
     Smile, Hash,
     Type, AtSign, Video, Mic, Slash, Paperclip, Download as DownloadIcon
 } from 'lucide-react';
-import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns';
+import { format, isToday, isYesterday } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppDialog } from '@/contexts/DialogContext';
 import { useTranslation } from 'react-i18next';
@@ -48,18 +48,27 @@ function initials(name: string) {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 }
 
-function friendlyDate(iso: string) {
+function friendlyDate(iso: string, language: string, t: (key: string) => string) {
     const d = new Date(iso);
-    if (isToday(d)) return format(d, 'h:mm a');
-    if (isYesterday(d)) return `Yesterday ${format(d, 'h:mm a')}`;
-    return format(d, 'MMM d, h:mm a');
+    const time = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' }).format(d);
+    if (isToday(d)) return time;
+    if (isYesterday(d)) return `${t('m08_yesterday')} ${time}`;
+    return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
 }
 
-function dayLabel(iso: string) {
+function dayLabel(iso: string, language: string, t: (key: string) => string) {
     const d = new Date(iso);
-    if (isToday(d)) return 'Today';
-    if (isYesterday(d)) return 'Yesterday';
-    return format(d, 'EEEE, MMMM d');
+    if (isToday(d)) return t('m08_today');
+    if (isYesterday(d)) return t('m08_yesterday');
+    return new Intl.DateTimeFormat(language, { weekday: 'long', month: 'long', day: 'numeric' }).format(d);
+}
+
+function relativeDate(iso: string, language: string) {
+    const elapsedSeconds = (new Date(iso).getTime() - Date.now()) / 1000;
+    const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
+    const unit = units.find(([, seconds]) => Math.abs(elapsedSeconds) >= seconds);
+    if (!unit) return new Intl.RelativeTimeFormat(language, { numeric: 'auto' }).format(Math.round(elapsedSeconds), 'second');
+    return new Intl.RelativeTimeFormat(language, { numeric: 'auto' }).format(Math.round(elapsedSeconds / unit[1]), unit[0]);
 }
 
 const DISCUSSION_WS_URL = import.meta.env.VITE_API_URL || '';
@@ -152,7 +161,7 @@ const ActionBtn: React.FC<{ title: string; onClick?: () => void; danger?: boolea
 
 /** Reply count badge like Slack */
 const ReplyBadge: React.FC<{ discussion: Discussion; onClick: () => void }> = ({ discussion, onClick }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     if (discussion.replyCount === 0) return null;
     // Generate a mini stack of "reply avatars"  — fake 2-3 colored dots for visual effect
     return (
@@ -171,7 +180,7 @@ const ReplyBadge: React.FC<{ discussion: Discussion; onClick: () => void }> = ({
             </span>
             {discussion.lastReplyAt && (
                 <span className="text-slate-500 text-xs">
-                    {t('last_reply')} {formatDistanceToNow(new Date(discussion.lastReplyAt), { addSuffix: true })}
+                    {t('last_reply')} {relativeDate(discussion.lastReplyAt, i18n.language)}
                 </span>
             )}
             <ChevronRight className="w-3.5 h-3.5 text-slate-500 opacity-0 group-hover/rep:opacity-100 transition-opacity" />
@@ -180,16 +189,17 @@ const ReplyBadge: React.FC<{ discussion: Discussion; onClick: () => void }> = ({
 };
 
 const SyncStateNotice: React.FC<{ state?: 'pending' | 'failed'; errorMessage?: string; onRetry?: () => void }> = ({ state, errorMessage, onRetry }) => {
+    const { t } = useTranslation();
     if (!state) return null;
     if (state === 'pending') {
-        return <span className="text-[11px] text-[hsl(var(--brand-warning))] font-medium">Sending…</span>;
+        return <span className="text-[11px] text-[hsl(var(--brand-warning))] font-medium">{t('m08_disc_sending')}</span>;
     }
     return (
         <div className="flex items-center gap-2 mt-2">
-            <span className="text-[11px] text-rose-400 font-medium">{errorMessage || 'Failed to send'}</span>
+            <span className="text-[11px] text-rose-400 font-medium">{errorMessage || t('m08_disc_failed_send')}</span>
             {onRetry ? (
                 <button type="button" onClick={onRetry} className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300">
-                    Retry
+                    {t('retry')}
                 </button>
             ) : null}
         </div>
@@ -207,6 +217,7 @@ const EMOJIS = [
 ];
 
 const EmojiPicker: React.FC<{ onPick: (e: string) => void; onClose: () => void }> = ({ onPick, onClose }) => {
+    const { t, i18n } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
@@ -215,7 +226,7 @@ const EmojiPicker: React.FC<{ onPick: (e: string) => void; onClose: () => void }
     }, [onClose]);
     return (
         <div ref={ref} className="absolute bottom-full mb-2 left-0 z-50 bg-slate-800 border border-slate-700 rounded-xl p-3 shadow-2xl w-64">
-            <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wide mb-2">Emoji</p>
+            <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wide mb-2">{t('m08_disc_emoji')}</p>
             <div className="grid grid-cols-10 gap-0.5">
                 {EMOJIS.map(em => (
                     <button key={em} onClick={() => { onPick(em); onClose(); }}
@@ -229,16 +240,17 @@ const EmojiPicker: React.FC<{ onPick: (e: string) => void; onClose: () => void }
 
 /* ── Slash Commands Dropdown ────────────────────────────────── */
 const SLASH_COMMANDS = [
-    { id: 'bold', label: '/bold', desc: 'Bold text', insert: '**bold text**' },
-    { id: 'italic', label: '/italic', desc: 'Italic text', insert: '_italic text_' },
-    { id: 'code', label: '/code', desc: 'Inline code', insert: '`code`' },
-    { id: 'block', label: '/block', desc: 'Code block', insert: '```\ncode\n```' },
-    { id: 'link', label: '/link', desc: 'Insert a link', insert: '[label](url)' },
-    { id: 'remind', label: '/remind', desc: 'Set a reminder', insert: '/remind me in 1 hour' },
-    { id: 'status', label: '/status', desc: 'Update status', insert: '/status ' },
+    { id: 'bold', label: '/bold', insert: '**bold text**' },
+    { id: 'italic', label: '/italic', insert: '_italic text_' },
+    { id: 'code', label: '/code', insert: '`code`' },
+    { id: 'block', label: '/block', insert: '```\ncode\n```' },
+    { id: 'link', label: '/link', insert: '[label](url)' },
+    { id: 'remind', label: '/remind', insert: '/remind me in 1 hour' },
+    { id: 'status', label: '/status', insert: '/status ' },
 ];
 
 const SlashMenu: React.FC<{ onPick: (insert: string) => void; onClose: () => void }> = ({ onPick, onClose }) => {
+    const { t } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
@@ -246,14 +258,14 @@ const SlashMenu: React.FC<{ onPick: (insert: string) => void; onClose: () => voi
         return () => document.removeEventListener('mousedown', handler);
     }, [onClose]);
     return (
-        <div ref={ref} className="absolute bottom-full mb-2 left-0 z-50 bg-slate-800 border border-slate-700 rounded-xl w-64 shadow-2xl overflow-hidden">
-            <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wide px-3 pt-3 pb-1">Slash Commands</p>
+        <div ref={ref} className="absolute bottom-full mb-2 start-0 z-50 bg-slate-800 border border-slate-700 rounded-xl w-64 shadow-2xl overflow-hidden">
+            <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wide px-3 pt-3 pb-1">{t('m08_disc_slash_commands')}</p>
             {SLASH_COMMANDS.map(cmd => (
                 <button key={cmd.id} onClick={() => { onPick(cmd.insert); onClose(); }}
-                    className="flex items-center gap-3 w-full px-3 py-2 hover:bg-slate-700 transition-colors text-left"
+                    className="flex items-center gap-3 w-full px-3 py-2 hover:bg-slate-700 transition-colors text-start"
                 >
                     <span className="text-xs font-mono text-cyan-400 w-16 flex-shrink-0">{cmd.label}</span>
-                    <span className="text-slate-400 text-xs">{cmd.desc}</span>
+                    <span className="text-slate-400 text-xs">{t(`m08_slash_${cmd.id}`)}</span>
                 </button>
             ))}
         </div>
@@ -262,6 +274,7 @@ const SlashMenu: React.FC<{ onPick: (insert: string) => void; onClose: () => voi
 
 /* ── Formatting Popup ───────────────────────────────────────── */
 const FormatMenu: React.FC<{ onPick: (wrap: [string, string]) => void; onClose: () => void }> = ({ onPick, onClose }) => {
+    const { t } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
@@ -269,15 +282,15 @@ const FormatMenu: React.FC<{ onPick: (wrap: [string, string]) => void; onClose: 
         return () => document.removeEventListener('mousedown', handler);
     }, [onClose]);
     const formats: { label: string; preview: string; wrap: [string, string] }[] = [
-        { label: 'Bold', preview: 'B', wrap: ['**', '**'] },
-        { label: 'Italic', preview: 'I', wrap: ['_', '_'] },
-        { label: 'Strikethrough', preview: 'S̶', wrap: ['~~', '~~'] },
-        { label: 'Inline code', preview: '<>', wrap: ['`', '`'] },
-        { label: 'Quote', preview: '❝', wrap: ['> ', ''] },
-        { label: 'Code block', preview: '{}', wrap: ['```\n', '\n```'] },
+        { label: t('format_bold'), preview: 'B', wrap: ['**', '**'] },
+        { label: t('format_italic'), preview: 'I', wrap: ['_', '_'] },
+        { label: t('format_strikethrough'), preview: 'S̶', wrap: ['~~', '~~'] },
+        { label: t('format_inline_code'), preview: '<>', wrap: ['`', '`'] },
+        { label: t('format_quote'), preview: '❝', wrap: ['> ', ''] },
+        { label: t('format_code_block'), preview: '{}', wrap: ['```\n', '\n```'] },
     ];
     return (
-        <div ref={ref} className="absolute bottom-full mb-2 left-0 z-50 bg-slate-800 border border-slate-700 rounded-xl p-2 shadow-2xl flex gap-1">
+        <div ref={ref} className="absolute bottom-full mb-2 start-0 z-50 bg-slate-800 border border-slate-700 rounded-xl p-2 shadow-2xl flex gap-1">
             {formats.map(f => (
                 <button key={f.label} title={f.label} onClick={() => { onPick(f.wrap); onClose(); }}
                     className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-700 text-slate-300 hover:text-white text-sm font-bold transition-colors"
@@ -297,6 +310,7 @@ const MessageInput: React.FC<{
     attachedFiles: File[];
     setAttachedFiles: React.Dispatch<React.SetStateAction<File[]>>;
 }> = ({ placeholder, value, onChange, onSend, loading, attachedFiles, setAttachedFiles }) => {
+    const { t } = useTranslation();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const videoRef = useRef<HTMLInputElement>(null);
@@ -333,7 +347,7 @@ const MessageInput: React.FC<{
     const handleVoice = () => {
         const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
         if (!SR) {
-            toast.error('Voice input is not supported in this browser.');
+            toast.error(t('m08_disc_voice_unsupported'));
             return;
         }
         if (isListening) return;
@@ -355,7 +369,7 @@ const MessageInput: React.FC<{
         const list = Array.from(files);
         const validFiles = list.filter(f => {
             if (f.size > 20 * 1024 * 1024) {
-                toast.error(`File ${f.name} is too large. Maximum size is 20MB.`);
+                toast.error(t('m08_disc_upload_too_large', { filename: f.name }));
                 return false;
             }
             return true;
@@ -419,52 +433,52 @@ const MessageInput: React.FC<{
             <div className="flex items-center justify-between px-2 pb-2 pt-0.5">
                 <div className="flex items-center gap-0.5">
                     {/* Attach file */}
-                    <ToolbarBtn title="Add attachment" onClick={() => fileRef.current?.click()}>
+                    <ToolbarBtn title={t('m08_disc_add_attachment')} onClick={() => fileRef.current?.click()}>
                         <Paperclip className="w-4 h-4" />
                     </ToolbarBtn>
 
                     {/* Formatting */}
-                    <ToolbarBtn title="Formatting (Bold, Italic, Code…)" onClick={() => toggle('format')} active={openPanel === 'format'}>
+                    <ToolbarBtn title={t('m08_disc_formatting')} onClick={() => toggle('format')} active={openPanel === 'format'}>
                         <Type className="w-4 h-4" />
                     </ToolbarBtn>
 
                     {/* Emoji */}
-                    <ToolbarBtn title="Emoji" onClick={() => toggle('emoji')} active={openPanel === 'emoji'}>
+                    <ToolbarBtn title={t('m08_disc_emoji')} onClick={() => toggle('emoji')} active={openPanel === 'emoji'}>
                         <Smile className="w-4 h-4" />
                     </ToolbarBtn>
 
                     {/* Mention */}
-                    <ToolbarBtn title="Mention someone" onClick={() => insertAtCursor('@')}>
+                    <ToolbarBtn title={t('m08_disc_mention')} onClick={() => insertAtCursor('@')}>
                         <AtSign className="w-4 h-4" />
                     </ToolbarBtn>
 
                     <span className="w-px h-4 bg-slate-700 mx-1" />
 
                     {/* Video attach */}
-                    <ToolbarBtn title="Attach video" onClick={() => videoRef.current?.click()}>
+                    <ToolbarBtn title={t('m08_disc_attach_video')} onClick={() => videoRef.current?.click()}>
                         <Video className="w-4 h-4" />
                     </ToolbarBtn>
 
                     {/* Voice to text */}
-                    <ToolbarBtn title={isListening ? 'Listening… click to stop' : 'Voice message (Speech-to-text)'} onClick={handleVoice} active={isListening}>
+                    <ToolbarBtn title={isListening ? t('m08_disc_voice_listening') : t('m08_disc_voice_message')} onClick={handleVoice} active={isListening}>
                         <Mic className={`w-4 h-4 ${isListening ? 'text-red-400 animate-pulse' : ''}`} />
                     </ToolbarBtn>
 
                     <span className="w-px h-4 bg-slate-700 mx-1" />
 
                     {/* Slash commands */}
-                    <ToolbarBtn title="Slash commands" onClick={() => toggle('slash')} active={openPanel === 'slash'}>
+                    <ToolbarBtn title={t('m08_disc_slash_commands')} onClick={() => toggle('slash')} active={openPanel === 'slash'}>
                         <Slash className="w-4 h-4" />
                     </ToolbarBtn>
                 </div>
 
                 {/* Send button (split) */}
                 <div className="flex items-center">
-                    <button onClick={onSend} disabled={!canSend} title="Send message (Enter)"
+                    <button onClick={onSend} disabled={!canSend} title={t('m08_disc_send_message')}
                         className={`flex items-center justify-center w-8 h-8 rounded-l-lg transition-all ${canSend ? 'bg-cyan-600 hover:bg-cyan-500 text-white' : 'bg-slate-700/60 text-slate-500 cursor-not-allowed'
                             }`}
                     ><Send className="w-3.5 h-3.5" /></button>
-                    <button disabled={!canSend} title="More send options"
+                    <button disabled={!canSend} title={t('m08_disc_send_options')}
                         className={`flex items-center justify-center w-5 h-8 rounded-r-lg border-l border-slate-500/30 transition-all ${canSend ? 'bg-cyan-600 hover:bg-cyan-500 text-white' : 'bg-slate-700/60 text-slate-500 cursor-not-allowed'
                             }`}
                     ><ChevronDown className="w-3 h-3" /></button>
@@ -518,11 +532,11 @@ const NewThreadModal: React.FC<{ onClose: () => void; onSubmit: (t: string, b: s
                             const data = await res.json();
                             links.push(`📎 [${file.name}](${data.url})`);
                         } else {
-                            toast.error(`Failed to upload ${file.name} (maybe too large)`);
+                            toast.error(t('m08_disc_upload_too_large', { filename: file.name }));
                             links.push(`📎 ${file.name}`);
                         }
                     } catch (err) {
-                        toast.error(`Failed to upload ${file.name}`);
+                        toast.error(t('m08_disc_upload_failed', { filename: file.name }));
                         console.error('Upload error', err);
                         links.push(`📎 ${file.name}`);
                     }
@@ -596,7 +610,7 @@ const ThreadPanel: React.FC<{
     onRetryReply: (reply: DiscussionReply) => Promise<void>;
     onDeleteThread: (discussion: Discussion) => Promise<void>;
 }> = ({ discussion, replies, loading, userId, onClose, onSendReply, onDeleteReply, onRetryReply, onDeleteThread }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [replyText, setReplyText] = useState('');
     const [sending, setSending] = useState(false);
     const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -620,11 +634,11 @@ const ThreadPanel: React.FC<{
                     const data = await res.json();
                     urls.push(`📎 [${file.name}](${data.url})`);
                 } else {
-                    toast.error(`Failed to upload ${file.name} (maybe too large)`);
+                    toast.error(t('m08_disc_upload_too_large', { filename: file.name }));
                     urls.push(`📎 ${file.name}`);
                 }
             } catch (err) {
-                toast.error(`Failed to upload ${file.name}`);
+                toast.error(t('m08_disc_upload_failed', { filename: file.name }));
                 console.error('Thread upload error', err);
                 urls.push(`📎 ${file.name}`);
             }
@@ -668,7 +682,7 @@ const ThreadPanel: React.FC<{
                     <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
                             <span className="font-bold text-sm text-white">{discussion.authorName}</span>
-                            <span className="text-xs text-slate-500">{friendlyDate(discussion.createdAt)}</span>
+                            <span className="text-xs text-slate-500">{friendlyDate(discussion.createdAt, i18n.language, t)}</span>
                         </div>
                         <p className="text-sm font-semibold text-cyan-300 mt-0.5">{discussion.title}</p>
                         <p className="text-sm text-slate-300 mt-1 whitespace-pre-wrap leading-relaxed">{discussion.body}</p>
@@ -680,7 +694,7 @@ const ThreadPanel: React.FC<{
                 {/* Divider */}
                 <div className="flex items-center gap-3 my-3 px-2">
                     <div className="flex-1 h-px bg-slate-800" />
-                    <span className="text-xs text-slate-500 font-medium">{replies.length} {replies.length === 1 ? 'reply' : 'replies'}</span>
+                    <span className="text-xs text-slate-500 font-medium">{replies.length === 1 ? t('reply_count_one') : t('reply_count_other', { count: replies.length })}</span>
                     <div className="flex-1 h-px bg-slate-800" />
                 </div>
 
@@ -691,14 +705,14 @@ const ThreadPanel: React.FC<{
                     <p className="text-center text-slate-600 text-sm py-6">{t('no_replies_yet')}</p>
                 ) : (
                     replies.map((reply, i) => {
-                        const showDayLabel = i === 0 || dayLabel(reply.createdAt) !== dayLabel(replies[i - 1].createdAt);
+                        const showDayLabel = i === 0 || dayLabel(reply.createdAt, i18n.language, t) !== dayLabel(replies[i - 1].createdAt, i18n.language, t);
                         const prevSame = i > 0 && replies[i - 1].authorId === reply.authorId;
                         return (
                             <React.Fragment key={reply.id}>
                                 {showDayLabel && (
                                     <div className="flex items-center gap-3 my-3 px-2">
                                         <div className="flex-1 h-px bg-slate-800" />
-                                        <span className="text-xs text-slate-500 font-medium">{dayLabel(reply.createdAt)}</span>
+                                        <span className="text-xs text-slate-500 font-medium">{dayLabel(reply.createdAt, i18n.language, t)}</span>
                                         <div className="flex-1 h-px bg-slate-800" />
                                     </div>
                                 )}
@@ -713,7 +727,7 @@ const ThreadPanel: React.FC<{
                                         {!prevSame && (
                                             <div className="flex items-baseline gap-2">
                                                 <span className="font-bold text-sm text-white">{reply.authorName}</span>
-                                                <span className="text-xs text-slate-500">{friendlyDate(reply.createdAt)}</span>
+                                                <span className="text-xs text-slate-500">{friendlyDate(reply.createdAt, i18n.language, t)}</span>
                                             </div>
                                         )}
                                         <p className="text-sm text-slate-300 whitespace-pre-wrap leading-relaxed">
@@ -790,7 +804,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
     onDeleteReply,
     canCreate = false,
 }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { confirm } = useAppDialog();
     const { user } = useAuth();
     const token = localStorage.getItem('auth_token') || '';
@@ -899,13 +913,13 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
                 });
             } else {
                 setReplies((current) => current.map((reply) => (
-                    reply.id === tempId ? { ...reply, syncState: 'failed', errorMessage: 'Failed to send reply.' } : reply
+                    reply.id === tempId ? { ...reply, syncState: 'failed', errorMessage: t('m08_disc_failed_reply') } : reply
                 )));
                 await silentCatchUp();
             }
         } catch {
             setReplies((current) => current.map((reply) => (
-                reply.id === tempId ? { ...reply, syncState: 'failed', errorMessage: 'Failed to send reply.' } : reply
+                reply.id === tempId ? { ...reply, syncState: 'failed', errorMessage: t('m08_disc_failed_reply') } : reply
             )));
             await silentCatchUp();
         }
@@ -914,9 +928,9 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
     const handleDeleteReply = async (reply: DiscussionReply) => {
         if (!activeThread) return;
         const shouldDelete = await confirm({
-            title: 'Delete Reply',
-            message: 'Delete this reply?',
-            confirmText: 'Delete',
+            title: t('m08_disc_delete_reply'),
+            message: t('m08_disc_delete_reply_confirm'),
+            confirmText: t('delete_btn'),
             tone: 'danger',
         });
         if (!shouldDelete) return;
@@ -946,16 +960,16 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
             });
         } else {
             setReplies((current) => current.map((entry) => (
-                entry.id === reply.id ? { ...entry, syncState: 'failed', errorMessage: 'Failed to send reply.' } : entry
+                entry.id === reply.id ? { ...entry, syncState: 'failed', errorMessage: t('m08_disc_failed_reply') } : entry
             )));
         }
     };
 
     const handleDeleteThread = async (thread: Discussion) => {
         const shouldDelete = await confirm({
-            title: 'Delete Thread',
-            message: `Delete "${thread.title}"? All replies will be removed.`,
-            confirmText: 'Delete',
+            title: t('m08_disc_delete_thread'),
+            message: t('m08_disc_delete_thread_confirm'),
+            confirmText: t('delete_btn'),
             tone: 'danger',
         });
         if (!shouldDelete) return;
@@ -994,12 +1008,12 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
                 ]));
             } else {
                 setThreads((current) => current.map((thread) => (
-                    thread.id === tempId ? { ...thread, syncState: 'failed', errorMessage: 'Failed to post thread.' } : thread
+                    thread.id === tempId ? { ...thread, syncState: 'failed', errorMessage: t('m08_disc_failed_thread') } : thread
                 )));
             }
         } catch {
             setThreads((current) => current.map((thread) => (
-                thread.id === tempId ? { ...thread, syncState: 'failed', errorMessage: 'Failed to post thread.' } : thread
+                thread.id === tempId ? { ...thread, syncState: 'failed', errorMessage: t('m08_disc_failed_thread') } : thread
             )));
         }
     };
@@ -1020,7 +1034,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
             ]));
         } else {
             setThreads((current) => current.map((entry) => (
-                entry.id === thread.id ? { ...entry, syncState: 'failed', errorMessage: 'Failed to post thread.' } : entry
+                entry.id === thread.id ? { ...entry, syncState: 'failed', errorMessage: t('m08_disc_failed_thread') } : entry
             )));
         }
     };
@@ -1142,7 +1156,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
     // Group messages by day for dividers
     const grouped: { label: string; items: Discussion[] }[] = [];
     threads.forEach(d => {
-        const lbl = dayLabel(d.createdAt);
+        const lbl = dayLabel(d.createdAt, i18n.language, t);
         const last = grouped[grouped.length - 1];
         if (last?.label === lbl) last.items.push(d);
         else grouped.push({ label: lbl, items: [d] });
@@ -1166,7 +1180,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
                                 ? 'text-[hsl(var(--brand-success))] border-[hsl(var(--brand-success)/0.2)] bg-[hsl(var(--brand-success)/0.1)]'
                                 : 'text-[hsl(var(--brand-warning))] border-[hsl(var(--brand-warning)/0.2)] bg-[hsl(var(--brand-warning)/0.1)]'
                         }`}>
-                            {socketConnected && roomSubscribed ? 'Live' : 'Syncing'}
+                            {socketConnected && roomSubscribed ? t('m08_disc_live') : t('m08_disc_syncing')}
                         </span>
                     </div>
                     {canCreate ? (
@@ -1224,7 +1238,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
                                                     {!prevSame && (
                                                         <div className="flex items-baseline gap-2 flex-wrap">
                                                             <span className="font-bold text-sm text-white hover:underline cursor-pointer">{thread.authorName}</span>
-                                                            <span className="text-xs text-slate-500">{friendlyDate(thread.createdAt)}</span>
+                                                            <span className="text-xs text-slate-500">{friendlyDate(thread.createdAt, i18n.language, t)}</span>
                                                         </div>
                                                     )}
                                                     {/* Thread title badge */}
@@ -1277,7 +1291,7 @@ export const DiscussionsTab: React.FC<DiscussionsTabProps> = ({
                             className="flex items-center gap-3 border border-slate-700 rounded-xl px-4 py-2.5 bg-slate-800/30 hover:border-slate-600 cursor-pointer transition-colors"
                         >
                             <Avatar name={user?.name || 'You'} size="xs" />
-                            <span className="text-slate-500 text-sm">Start a new thread...</span>
+                            <span className="text-slate-500 text-sm">{t('m08_disc_start_thread')}</span>
                             <div className="ml-auto flex items-center gap-1 text-slate-600">
                                 <Smile className="w-4 h-4" />
                                 <span className="font-bold text-sm">@</span>

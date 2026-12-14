@@ -14,6 +14,7 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import { Role } from './types';
 import i18n from './services/i18n';
 import { syncDocumentLocale } from './services/documentLocale';
+import { useTranslation } from 'react-i18next';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const ClientList = React.lazy(() => import('./pages/Clients').then((module) => ({ default: module.ClientList })));
 const ClientCreate = React.lazy(() => import('./pages/ClientCreate').then((module) => ({ default: module.ClientCreate })));
@@ -35,17 +36,22 @@ const ReportTemplatesAdmin = React.lazy(() => import('./pages/admin/ReportTempla
 const WorkspaceTemplatesAdmin = React.lazy(() => import('./pages/admin/WorkspaceTemplatesAdmin'));
 const Calendar = React.lazy(() => import('./pages/Calendar'));
 
+const AppLoading: React.FC<{ initializing?: boolean }> = ({ initializing = false }) => {
+  const { t } = useTranslation();
+  return <div role="status" className="min-h-screen bg-slate-950 flex items-center justify-center text-cyan-500">{t(initializing ? 'initializing_session' : 'loading_ellipsis')}</div>;
+};
+
 // Protected Route Wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-cyan-500">Initializing...</div>;
+  if (loading) return <AppLoading initializing />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   return <>{children}</>;
 };
 
 const RoleProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles: Role[] }> = ({ children, allowedRoles }) => {
   const { user, isAuthenticated, loading } = useAuth();
-  if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-cyan-500">Initializing...</div>;
+  if (loading) return <AppLoading initializing />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (!user || !allowedRoles.includes(user.role)) return <Navigate to="/app/dashboard" replace />;
   return <>{children}</>;
@@ -72,9 +78,7 @@ const App: React.FC = () => {
     return () => i18n.off('languageChanged', syncDocumentLocale);
   }, []);
 
-  const routeFallback = (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center text-cyan-500">Loading...</div>
-  );
+  const routeFallback = <AppLoading />;
 
   return (
     <HashRouter>

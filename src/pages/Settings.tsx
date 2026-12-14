@@ -564,8 +564,8 @@ const Settings: React.FC = () => {
                     {!c.enabled && <span className="ms-2 text-[hsl(var(--brand-warning))] text-xs">{t('disabled')}</span>}
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit SSO configuration: ${c.name}`} onClick={() => openSsoModal(c)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
-                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete SSO configuration: ${c.name}`} onClick={() => handleDeleteSso(c.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={t('m08_edit_sso_config', { name: c.name })} onClick={() => openSsoModal(c)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={t('m08_delete_sso_config', { name: c.name })} onClick={() => handleDeleteSso(c.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}
@@ -590,7 +590,7 @@ const Settings: React.FC = () => {
                 </div>
                 <div>
                   <Label>{t('display_name')}</Label>
-                  <Input value={ssoForm.name} onChange={(e) => setSsoForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Google Workspace / Acme SAML" required />
+                    <Input value={ssoForm.name} onChange={(e) => setSsoForm((f) => ({ ...f, name: e.target.value }))} placeholder={t('m08_sso_display_name_example')} required />
                 </div>
                 {ssoForm.provider === 'GOOGLE' && (
                   <>
@@ -608,7 +608,7 @@ const Settings: React.FC = () => {
                   <>
                     <div>
                       <Label>{t('idp_entry_point_url')}</Label>
-                      <Input value={ssoForm.entryPoint} onChange={(e) => setSsoForm((f) => ({ ...f, entryPoint: e.target.value }))} placeholder="https://idp.example.com/sso" />
+                      <Input value={ssoForm.entryPoint} onChange={(e) => setSsoForm((f) => ({ ...f, entryPoint: e.target.value }))} placeholder="https://idp.example.com/sso" dir="ltr" />
                     </div>
                     <div>
                       <Label>{t('issuer_entity_id')}</Label>
@@ -619,7 +619,7 @@ const Settings: React.FC = () => {
                       <textarea
                         value={ssoForm.cert}
                         onChange={(e) => setSsoForm((f) => ({ ...f, cert: e.target.value }))}
-                        placeholder="-----BEGIN CERTIFICATE-----..."
+                        placeholder={t('m08_certificate_placeholder')}
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm font-mono min-h-[100px]"
                         rows={4}
                       />
@@ -659,8 +659,8 @@ const Settings: React.FC = () => {
                   <span className="font-medium text-white">{d.label}</span>
                   <span className="text-slate-500 text-sm">{d.key} · {d.fieldType}</span>
                   <div className="flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit custom field: ${d.label}`} onClick={() => openCfModal(d)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
-                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete custom field: ${d.label}`} onClick={() => handleDeleteCf(d.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={t('m08_edit_custom_field', { name: d.label })} onClick={() => openCfModal(d)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={t('m08_delete_custom_field', { name: d.label })} onClick={() => handleDeleteCf(d.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}
@@ -669,7 +669,7 @@ const Settings: React.FC = () => {
             <Button variant="outline" onClick={() => openCfModal()}>
               <Plus className="w-4 h-4 me-2" /> {t('add_custom_field')}
             </Button>
-            <Modal isOpen={cfModalOpen} onClose={() => setCfModalOpen(false)} title={cfEditing ? 'Edit custom field' : 'Add custom field'}>
+            <Modal isOpen={cfModalOpen} onClose={() => setCfModalOpen(false)} title={cfEditing ? t('m08_edit_custom_field_title') : t('m08_add_custom_field_title')}>
               <form onSubmit={handleSaveCf} className="space-y-4">
                 <div>
                   <Label>{t('entity_type')}</Label>
@@ -681,7 +681,7 @@ const Settings: React.FC = () => {
                 </div>
                 <div>
                   <Label>{t('field_key_hint')}</Label>
-                  <Input value={cfForm.key} onChange={(e) => setCfForm((f) => ({ ...f, key: e.target.value }))} placeholder="region" required disabled={!!cfEditing} className="mt-1" />
+                  <Input value={cfForm.key} onChange={(e) => setCfForm((f) => ({ ...f, key: e.target.value }))} placeholder={t('m08_field_key_example')} required disabled={!!cfEditing} className="mt-1" />
                 </div>
                 <div>
                   <Label>{t('field_label')}</Label>

@@ -4,6 +4,7 @@ import { Check, Building2, FolderPlus, UserPlus, X } from 'lucide-react';
 import { Button } from '../components/ui/UIComponents';
 import { api } from '../services/api';
 import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
+import { useTranslation } from 'react-i18next';
 
 type OnboardingStatus = {
   completed: boolean;
@@ -12,6 +13,7 @@ type OnboardingStatus = {
 
 export const OnboardingWizard: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [dismissing, setDismissing] = useState(false);
@@ -51,19 +53,19 @@ export const OnboardingWizard: React.FC = () => {
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl shadow-xl overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-slate-700">
-          <h2 id={titleId} className="text-lg font-semibold text-white">Welcome to Arena360</h2>
+          <h2 id={titleId} className="text-lg font-semibold text-white">{t('m08_onboarding_title')}</h2>
           <button
             type="button"
             onClick={handleDismiss}
             disabled={dismissing}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
-            aria-label="Dismiss"
+            aria-label={t('m08_onboarding_dismiss')}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="p-6 space-y-4">
-          <p className="text-slate-400 text-sm">Complete these steps to get the most out of your workspace.</p>
+          <p className="text-slate-400 text-sm">{t('m08_onboarding_intro')}</p>
 
           <div className="space-y-3">
             <div className={`flex items-center gap-3 p-3 rounded-lg ${status.steps.profile ? 'bg-cyan-500/10 border border-cyan-500/20' : 'bg-slate-800/50 border border-slate-700'}`}>
@@ -73,12 +75,12 @@ export const OnboardingWizard: React.FC = () => {
                 <Building2 className="w-5 h-5 text-slate-500 shrink-0" />
               )}
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-white">1. Set organization profile</p>
-                <p className="text-sm text-slate-400">Add your org name, slug, and branding.</p>
+                <p className="font-medium text-white">{t('m08_onboarding_profile')}</p>
+                <p className="text-sm text-slate-400">{t('m08_onboarding_profile_desc')}</p>
               </div>
               {!status.steps.profile && (
                 <Button size="sm" onClick={() => navigate('/app/settings')}>
-                  Open Settings
+                  {t('m08_open_settings')}
                 </Button>
               )}
             </div>
@@ -90,12 +92,12 @@ export const OnboardingWizard: React.FC = () => {
                 <FolderPlus className="w-5 h-5 text-slate-500 shrink-0" />
               )}
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-white">2. Create your first project</p>
-                <p className="text-sm text-slate-400">Create a project (add a client first if needed).</p>
+                <p className="font-medium text-white">{t('m08_first_project')}</p>
+                <p className="text-sm text-slate-400">{t('m08_first_project_desc')}</p>
               </div>
               {!status.steps.firstProject && (
                 <Button size="sm" onClick={() => navigate('/app/projects/new')}>
-                  Create Project
+                  {t('m08_create_project')}
                 </Button>
               )}
             </div>
@@ -107,12 +109,12 @@ export const OnboardingWizard: React.FC = () => {
                 <UserPlus className="w-5 h-5 text-slate-500 shrink-0" />
               )}
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-white">3. Invite a team member</p>
-                <p className="text-sm text-slate-400">Add a user or send an invite from Admin → Users.</p>
+                <p className="font-medium text-white">{t('m08_invite_member')}</p>
+                <p className="text-sm text-slate-400">{t('m08_invite_desc')}</p>
               </div>
               {!status.steps.inviteMember && (
                 <Button size="sm" onClick={() => navigate('/app/admin/users')}>
-                  Invite User
+                  {t('m08_invite_user')}
                 </Button>
               )}
             </div>
@@ -125,14 +127,14 @@ export const OnboardingWizard: React.FC = () => {
               disabled={dismissing}
               className="text-sm text-slate-500 hover:text-slate-300"
             >
-              {dismissing ? 'Dismissing…' : "I'll do this later"}
+              {dismissing ? t('m08_dismissing') : t('m08_do_later')}
             </button>
             <Button
               onClick={async () => {
                 await load();
               }}
             >
-              Refresh status
+              {t('m08_refresh_status')}
             </Button>
           </div>
         </div>

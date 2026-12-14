@@ -192,7 +192,7 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({ projectId, tasks, onRefr
                   {s.goal && <p className="text-sm text-slate-400 mt-0.5">{s.goal}</p>}
                   <p className="text-xs text-slate-500 mt-1">
                     <Calendar className="w-3 h-3 inline mr-1" />
-                    {format(new Date(s.startDate), 'MMM d, yyyy')} – {format(new Date(s.endDate), 'MMM d, yyyy')} · {s.status}
+                    {format(new Date(s.startDate), 'MMM d, yyyy')} – {format(new Date(s.endDate), 'MMM d, yyyy')} · {t(s.status.toLowerCase(), { defaultValue: t('m08_status') })}
                   </p>
                 </div>
                 <div className="ml-auto flex items-center gap-4">
@@ -240,7 +240,7 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({ projectId, tasks, onRefr
                 {sprintTasks.map((task) => (
                   <tr key={task.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="py-2 pr-4 text-slate-200">{task.title}</td>
-                    <td className="py-2 pr-4 capitalize">{task.status?.replace('_', ' ')}</td>
+                    <td className="py-2 pr-4">{t(task.status?.replace('-', '_') || 'status', { defaultValue: t('m08_status') })}</td>
                     <td className="py-2 pr-4">{task.storyPoints ?? '—'}</td>
                     <td className="py-2 pr-4 text-slate-400">{task.assigneeName ?? '—'}</td>
                     <td className="py-2">

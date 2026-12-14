@@ -90,9 +90,9 @@ export const SearchResults: React.FC<{ open: boolean; onClose: () => void; initi
         </div>
         <div className="max-h-[60vh] overflow-y-auto">
           <h2 id={titleId} className="sr-only" data-dialog-title>{t('search')}</h2>
-          {loading && <div role="status" aria-live="polite" className="p-4 text-sm text-slate-500">Searching...</div>}
-          {!loading && results.length === 0 && q.length >= 2 && <div role="status" className="p-4 text-sm text-slate-500">No results.</div>}
-          {!loading && results.length === 0 && q.length < 2 && <div className="p-4 text-sm text-slate-500">Type at least 2 characters.</div>}
+          {loading && <div role="status" aria-live="polite" className="p-4 text-sm text-slate-500">{t('searching')}</div>}
+          {!loading && results.length === 0 && q.length >= 2 && <div role="status" className="p-4 text-sm text-slate-500">{t('no_results')}</div>}
+          {!loading && results.length === 0 && q.length < 2 && <div className="p-4 text-sm text-slate-500">{t('search_minimum_chars')}</div>}
           {!loading &&
             results.map((item) => {
               const Icon = iconMap[item.type];
@@ -100,7 +100,7 @@ export const SearchResults: React.FC<{ open: boolean; onClose: () => void; initi
                 <button
                   key={`${item.type}-${item.id}`}
                   type="button"
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-800/80"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-slate-800/80"
                   onClick={() => handleSelect(item)}
                 >
                   <Icon className="h-5 w-5 shrink-0 text-cyan-400" />
@@ -108,7 +108,7 @@ export const SearchResults: React.FC<{ open: boolean; onClose: () => void; initi
                     <p className="truncate font-medium text-slate-100">{item.title}</p>
                     {item.subtitle && <p className="truncate text-xs text-slate-500">{item.subtitle}</p>}
                   </div>
-                  <span className="text-xs capitalize text-slate-500">{item.type}</span>
+                  <span className="text-xs text-slate-500">{t(`search_type_${item.type}`)}</span>
                 </button>
               );
             })}

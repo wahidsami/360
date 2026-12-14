@@ -95,7 +95,7 @@ export const ClientCreate: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
               <ImageUpload
-                label="Company Logo"
+                label={t('m08_company_logo')}
                 onFileSelect={setLogoFile}
               />
             </div>
@@ -110,13 +110,13 @@ export const ClientCreate: React.FC = () => {
             <div>
               <Label htmlFor="status">{t('status')}</Label>
               <Select name="status" id="status" value={formData.status} onChange={handleChange}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
+                <option value="active">{t('active')}</option>
+                <option value="inactive">{t('inactive')}</option>
               </Select>
             </div>
             <div>
               <Label htmlFor="website">{t('website')}</Label>
-              <Input name="website" id="website" type="text" value={formData.website} onChange={handleChange} />
+              <Input name="website" id="website" type="text" dir="ltr" value={formData.website} onChange={handleChange} />
             </div>
           </div>
         </GlassCard>
@@ -128,8 +128,8 @@ export const ClientCreate: React.FC = () => {
               <Input name="contactPerson" id="contactPerson" required value={formData.contactPerson} onChange={handleChange} />
             </div>
             <div>
-              <Label htmlFor="email">Email</Label>
-              <Input name="email" id="email" type="email" required value={formData.email} onChange={handleChange} />
+              <Label htmlFor="email">{t('m08_email_label')}</Label>
+              <Input name="email" id="email" type="email" dir="ltr" required value={formData.email} onChange={handleChange} />
             </div>
             <div>
               <Label htmlFor="phone">{t('phone')}</Label>
@@ -156,7 +156,7 @@ export const ClientCreate: React.FC = () => {
             </div>
             <div>
               <Label htmlFor="vatNumber">{t('vat_number')}</Label>
-              <Input name="vatNumber" id="vatNumber" value={formData.vatNumber} onChange={handleChange} />
+              <Input name="vatNumber" id="vatNumber" dir="ltr" value={formData.vatNumber} onChange={handleChange} />
             </div>
             <div className="md:col-span-2">
               <Label htmlFor="notes">{t('notes')}</Label>
@@ -169,7 +169,7 @@ export const ClientCreate: React.FC = () => {
           <Button type="button" variant="ghost" onClick={handleGoBack}>{t('cancel')}</Button>
           <Button type="submit" disabled={loading} className="w-40">
             <Save className="w-4 h-4 mr-2" />
-            {loading ? 'Saving...' : t('save_client')}
+            {loading ? t('m08_saving') : t('save_client')}
           </Button>
         </div>
       </form>

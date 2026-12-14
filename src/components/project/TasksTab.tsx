@@ -178,7 +178,7 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                             {filteredTasks.map(task => (
                                 <tr key={task.id} className="hover:bg-slate-800/30 transition-colors">
                                     <td className="p-4 font-medium text-white">{task.title}</td>
-                                    <td className="p-4"><Badge variant={getStatusColor(task.status)}>{task.status.replace('_', ' ')}</Badge></td>
+                                    <td className="p-4"><Badge variant={getStatusColor(task.status)}>{t(task.status.toLowerCase(), { defaultValue: t('m08_status') })}</Badge></td>
                                     <td className="p-4 text-slate-400 capitalize">{priorityDot(task.priority || '')}{task.priority || '-'}</td>
                                     <td className="p-4 text-slate-400">{members.find(m => m.userId === task.assigneeId)?.name || t('unassigned')}</td>
                                     <td className="p-4 text-slate-400">{task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '-'}</td>

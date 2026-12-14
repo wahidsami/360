@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Download, XCircle } from 'lucide-react';
 import { Button } from './ui/UIComponents';
+import { useTranslation } from 'react-i18next';
 
 interface DocumentViewerProps {
     url: string;
@@ -10,6 +11,7 @@ interface DocumentViewerProps {
 }
 
 export const DocumentViewer: React.FC<DocumentViewerProps> = ({ url, filename, mimeType, onDownload }) => {
+    const { t } = useTranslation();
     // Helper to infer MIME type from filename if provided type is generic
     const getEffectiveMimeType = (mime: string, name: string) => {
         if (mime !== 'application/octet-stream' && mime !== '') return mime;
@@ -46,7 +48,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ url, filename, m
                 </div>
                 {onDownload && (
                     <Button variant="secondary" onClick={onDownload} className="w-full">
-                        <Download className="w-4 h-4 mr-2" /> Download Image
+                        <Download className="w-4 h-4 mr-2" /> {t('download_image')}
                     </Button>
                 )}
             </div>
@@ -65,7 +67,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ url, filename, m
                 </div>
                 {onDownload && (
                     <Button variant="secondary" onClick={onDownload} className="w-full">
-                        <Download className="w-4 h-4 mr-2" /> Download PDF
+                        <Download className="w-4 h-4 mr-2" /> {t('m08_document_download_pdf')}
                     </Button>
                 )}
             </div>
@@ -79,14 +81,14 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ url, filename, m
                 <XCircle className="w-12 h-12" />
             </div>
             <div>
-                <h3 className="text-xl font-semibold text-white mb-2">No Preview Available</h3>
+                <h3 className="text-xl font-semibold text-white mb-2">{t('m08_no_preview')}</h3>
                 <p className="text-slate-400 max-w-xs mx-auto">
-                    This file type ({effectiveMimeType}) cannot be previewed directly in the browser.
+                    {t('m08_document_preview_desc', { mimeType: effectiveMimeType })}
                 </p>
             </div>
             {onDownload && (
                 <Button onClick={onDownload} className="px-8">
-                    <Download className="w-4 h-4 mr-2" /> Download to View
+                    <Download className="w-4 h-4 mr-2" /> {t('m08_document_download_view')}
                 </Button>
             )}
         </div>

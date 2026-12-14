@@ -1,23 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 const AuthCallback: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const token = searchParams.get('token');
     const err = searchParams.get('error');
     if (err) {
-      setError(decodeURIComponent(err));
+      setError(t('m08_auth_failed'));
       return;
     }
     if (token) {
       localStorage.setItem('auth_token', token);
       navigate('/app/dashboard', { replace: true });
     } else {
-      setError('Missing token');
+      setError(t('m08_missing_token'));
     }
   }, [searchParams, navigate]);
 
@@ -26,7 +28,7 @@ const AuthCallback: React.FC = () => {
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
         <div className="text-center text-slate-300">
           <p className="text-rose-400 mb-4">{error}</p>
-          <a href="/#/login" className="text-cyan-500 hover:underline">Return to login</a>
+          <a href="/#/login" className="text-cyan-500 hover:underline">{t('m08_return_login')}</a>
         </div>
       </div>
     );
@@ -34,7 +36,7 @@ const AuthCallback: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="text-cyan-500">Signing you in...</div>
+      <div role="status" className="text-cyan-500">{t('m08_signing_in')}</div>
     </div>
   );
 };
