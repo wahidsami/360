@@ -113,8 +113,8 @@ describe('shared native table row navigation', () => {
   });
 
   it('announces Arabic cell text to the status region without starting speech when guidance is inactive', async () => {
-    const activeSpy = vi.spyOn(speechGuidance, 'isSessionActive').mockReturnValue(false);
-    const announceSpy = vi.spyOn(speechGuidance, 'announce');
+    const activeSpy = vi.spyOn(speechGuidance, 'isAnnouncementEnabled').mockReturnValue(false);
+    const announceSpy = vi.spyOn(speechGuidance, 'announceContext');
     render(<table dir="rtl" aria-label="بيانات العملاء"><thead><tr><th scope="col">اسم العميل</th></tr></thead><tbody><tr><td>عميل أ</td></tr></tbody></table>);
     const table = screen.getByRole('table', { name: 'بيانات العملاء' }) as HTMLTableElement;
     const arabicMessages: TableNavigationMessages = {
@@ -134,14 +134,14 @@ describe('shared native table row navigation', () => {
     expect(activeSpy).toHaveBeenCalled();
   });
 
-  it('uses centralized speech announcements only during an active guidance session', async () => {
-    vi.spyOn(speechGuidance, 'isSessionActive').mockReturnValue(true);
-    const announceSpy = vi.spyOn(speechGuidance, 'announce').mockReturnValue(true);
+  it('uses centralized speech announcements when global guidance is enabled without a manual session', async () => {
+    vi.spyOn(speechGuidance, 'isAnnouncementEnabled').mockReturnValue(true);
+    const announceSpy = vi.spyOn(speechGuidance, 'announceContext').mockReturnValue(true);
     render(<TableFixture rows={['Record']} />);
     startTableRowNavigation(screen.getByRole('table') as HTMLTableElement, 'en', messages);
     await userEvent.setup().keyboard('{Enter}');
-    expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en', 'normal', undefined, 'tableExploration');
-    expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en', 'normal', undefined, 'tableExploration');
+    expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en', undefined, 'tableExploration');
+    expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en', undefined, 'tableExploration');
   });
 
   it('lets voice commands read and move the universal table selection without a second table model', () => {

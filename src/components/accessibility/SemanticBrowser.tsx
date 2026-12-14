@@ -113,7 +113,7 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
       return;
     }
     setScopeStack((previous) => [...previous, { element: item.element, label: item.label }]);
-    speechGuidance.announce(`${t('semantic_enter')} ${item.label}`, i18n.language, 'normal', undefined, 'navigation');
+    speechGuidance.announceContext(`${t('semantic_enter')} ${item.label}`, i18n.language, undefined, 'navigation');
   };
 
   const readCurrentContext = () => {
@@ -138,18 +138,18 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
 
   const returnToPreviousContext = () => {
     const previous = scopeStack.length > 1 ? scopeStack[scopeStack.length - 2].label : t('semantic_page_root');
-    speechGuidance.announce(`${t('semantic_previous_context')}: ${previous}`, i18n.language, 'normal', undefined, 'navigation');
+    speechGuidance.announceContext(`${t('semantic_previous_context')}: ${previous}`, i18n.language, undefined, 'navigation');
     setScopeStack((current) => current.slice(0, -1));
   };
 
   const returnToPageRoot = () => {
-    speechGuidance.announce(`${t('semantic_page_root')}`, i18n.language, 'normal', undefined, 'navigation');
+    speechGuidance.announceContext(`${t('semantic_page_root')}`, i18n.language, undefined, 'navigation');
     setScopeStack([]);
   };
 
   const focusItem = (item: SemanticItem) => {
     if (!item.element.isConnected) return;
-    speechGuidance.announce(`${t('speech_focus_context')} ${item.label}`, i18n.language, 'normal', undefined, 'navigation');
+    speechGuidance.announceContext(`${t('speech_focus_context')} ${item.label}`, i18n.language, undefined, 'navigation');
     onClose();
     window.requestAnimationFrame(() => {
       focusCleanupRef.current?.();

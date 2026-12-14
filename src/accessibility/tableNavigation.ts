@@ -78,7 +78,7 @@ function createController(table: HTMLTableElement, initialLanguage: string, init
   const announce = (text: string) => {
     liveRegion.textContent = '';
     window.requestAnimationFrame(() => { if (liveRegion.isConnected) liveRegion.textContent = text; });
-    if (speechGuidance.isSessionActive()) speechGuidance.announce(text, language, 'normal', undefined, 'tableExploration');
+    if (speechGuidance.isAnnouncementEnabled()) speechGuidance.announceContext(text, language, undefined, 'tableExploration');
   };
   const announceRow = (row: HTMLTableRowElement) => {
     const currentRows = availableRows(table);
@@ -161,7 +161,7 @@ function createController(table: HTMLTableElement, initialLanguage: string, init
     exploring = false;
     restoreCells();
     if (selected?.isConnected) selected.focus();
-    announce(messages.exitExploreMode);
+    announce(`${messages.exitExploreMode} ${selected ? messages.rowPosition(rows.indexOf(selected) + 1, rows.length, rowText(selected)) : ''}`.trim());
   };
   const explorationStops = () => selected ? Array.from(selected.cells).flatMap((cell) => [
     cell,

@@ -54,112 +54,30 @@ const PreferenceSwitch: React.FC<PreferenceSwitchProps> = ({ id, label, descript
 );
 
 const Settings: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const isArabic = i18n.language?.startsWith('ar');
-  const copy = isArabic
-    ? {
-        subtitle: 'إعدادات النظام والتفضيلات.',
-        appearance: 'المظهر',
-        theme: 'السمة',
-        dark: 'داكن',
-        lightThemeApplied: 'تم تطبيق السمة الفاتحة',
-        darkThemeApplied: 'تم تطبيق السمة الداكنة',
-        newPasswordsNoMatch: 'كلمتا المرور الجديدتان غير متطابقتين',
-        newPasswordMinLength: 'يجب أن تكون كلمة المرور الجديدة 6 أحرف على الأقل',
-        passwordUpdatedSuccess: 'تم تحديث كلمة المرور بنجاح',
-        failedUpdatePassword: 'فشل تحديث كلمة المرور',
-        failedStart2faSetup: 'فشل بدء إعداد التحقق بخطوتين',
-        invalidCode: 'رمز غير صحيح',
-        failedDisable2fa: 'فشل تعطيل التحقق بخطوتين',
-        twoFactorAuthentication: 'التحقق بخطوتين',
-        twoFactorEnabledDesc: 'التحقق بخطوتين مفعّل. استخدم تطبيق المصادقة أو رمز الاسترداد عند تسجيل الدخول.',
-        passwordToDisable2fa: 'كلمة المرور لتعطيل التحقق بخطوتين',
-        yourPassword: 'كلمة المرور',
-        disable2fa: 'تعطيل التحقق بخطوتين',
-        twoFactorSetupDesc:
-          'أضف هذا الحساب إلى تطبيق المصادقة (Google Authenticator أو Authy وغيرها) باستخدام المفتاح أدناه أو امسح رمز QR من الرابط.',
-        openOtpauthUrl: 'فتح رابط otpauth',
-        otpauthHint: '(بعض التطبيقات يمكنها توليد QR من هذا الرابط)',
-        enter6DigitCode: 'أدخل رمز 6 أرقام من التطبيق',
-        verifyAndEnable: 'تحقق وفعّل',
-        enable2faDesc: 'أضف طبقة أمان إضافية بطلب رمز من هاتفك عند تسجيل الدخول.',
-        enable2fa: 'تفعيل التحقق بخطوتين',
-        recoveryCodes: 'رموز الاسترداد',
-        recoveryCodesDesc:
-          'احفظ هذه الرموز في مكان آمن. يمكن استخدام كل رمز مرة واحدة إذا فقدت الوصول إلى تطبيق المصادقة.',
-        done: 'تم',
-        profile: 'الملف الشخصي',
-        notifications: 'الإشعارات',
-        emailTaskAssignments: 'البريد الإلكتروني: تعيينات المهام',
-        emailFindingAssignments: 'البريد الإلكتروني: تعيينات الملاحظات',
-        emailInvoiceOverdue: 'البريد الإلكتروني: عناصر العمل المتأخرة',
-        inAppNotifications: 'إشعارات داخل التطبيق',
-        preferencesSaved: 'تم حفظ التفضيلات',
-        failedSave: 'فشل الحفظ',
-        savePreferences: 'حفظ التفضيلات',
-        security: 'الأمان',
-        changePassword: 'تغيير كلمة المرور',
-        twoFactorAuth: 'التحقق بخطوتين',
-        enabled: 'مفعّل',
-        changePasswordTitle: 'تغيير كلمة المرور',
-        currentPassword: 'كلمة المرور الحالية',
-        newPassword: 'كلمة المرور الجديدة',
-        confirmNewPassword: 'تأكيد كلمة المرور الجديدة',
-        updating: 'جارٍ التحديث...',
-        updatePassword: 'تحديث كلمة المرور',
-      }
-    : {
-        subtitle: 'System configuration and preferences.',
-        appearance: 'Appearance',
-        theme: 'Theme',
-        dark: 'Dark',
-        lightThemeApplied: 'Light theme applied',
-        darkThemeApplied: 'Dark theme applied',
-        newPasswordsNoMatch: 'New passwords do not match',
-        newPasswordMinLength: 'New password must be at least 6 characters',
-        passwordUpdatedSuccess: 'Password updated successfully',
-        failedUpdatePassword: 'Failed to update password',
-        failedStart2faSetup: 'Failed to start 2FA setup',
-        invalidCode: 'Invalid code',
-        failedDisable2fa: 'Failed to disable',
-        twoFactorAuthentication: 'Two-factor authentication',
-        twoFactorEnabledDesc:
-          '2FA is enabled. Use your authenticator app or a recovery code when signing in.',
-        passwordToDisable2fa: 'Password to disable 2FA',
-        yourPassword: 'Your password',
-        disable2fa: 'Disable 2FA',
-        twoFactorSetupDesc:
-          'Add this account to your authenticator app (Google Authenticator, Authy, etc.) using the secret below or scan a QR code from the link.',
-        openOtpauthUrl: 'Open otpauth URL',
-        otpauthHint: '(some apps can generate QR from this)',
-        enter6DigitCode: 'Enter 6-digit code from app',
-        verifyAndEnable: 'Verify and enable',
-        enable2faDesc: 'Add an extra layer of security by requiring a code from your phone when signing in.',
-        enable2fa: 'Enable 2FA',
-        recoveryCodes: 'Recovery codes',
-        recoveryCodesDesc:
-          'Save these codes in a safe place. Each can be used once if you lose access to your authenticator.',
-        done: 'Done',
-        profile: 'Profile',
-        notifications: 'Notifications',
-        emailTaskAssignments: 'Email: Task assignments',
-        emailFindingAssignments: 'Email: Finding assignments',
-        emailInvoiceOverdue: 'Email: Overdue work items',
-        inAppNotifications: 'In-app notifications',
-        preferencesSaved: 'Preferences saved',
-        failedSave: 'Failed to save',
-        savePreferences: 'Save preferences',
-        security: 'Security',
-        changePassword: 'Change Password',
-        twoFactorAuth: 'Two-Factor Auth',
-        enabled: 'Enabled',
-        changePasswordTitle: 'Change Password',
-        currentPassword: 'Current Password',
-        newPassword: 'New Password',
-        confirmNewPassword: 'Confirm New Password',
-        updating: 'Updating...',
-        updatePassword: 'Update Password',
-      };
+  const { t } = useTranslation();
+  const copy = {
+    appearance: t('settings_appearance'), theme: t('settings_theme'), dark: t('settings_dark'),
+    lightThemeApplied: t('settings_light_applied'), darkThemeApplied: t('settings_dark_applied'),
+    newPasswordsNoMatch: t('settings_passwords_mismatch'), newPasswordMinLength: t('settings_password_min_length'),
+    passwordUpdatedSuccess: t('settings_password_updated'), failedUpdatePassword: t('settings_password_update_failed'),
+    failedStart2faSetup: t('settings_2fa_setup_failed'), invalidCode: t('settings_invalid_code'),
+    failedDisable2fa: t('settings_2fa_disable_failed'), twoFactorAuthentication: t('settings_2fa_title'),
+    twoFactorEnabledDesc: t('settings_2fa_enabled_description'), passwordToDisable2fa: t('settings_2fa_disable_password'),
+    yourPassword: t('settings_your_password'), disable2fa: t('settings_2fa_disable'),
+    twoFactorSetupDesc: t('settings_2fa_setup_description'), openOtpauthUrl: t('settings_open_otpauth'),
+    otpauthHint: t('settings_otpauth_hint'), enter6DigitCode: t('settings_enter_6_digit_code'),
+    verifyAndEnable: t('settings_verify_enable'), enable2faDesc: t('settings_2fa_enable_description'),
+    enable2fa: t('settings_2fa_enable'), recoveryCodes: t('settings_recovery_codes'),
+    recoveryCodesDesc: t('settings_recovery_codes_description'), done: t('settings_done'), profile: t('settings_profile'),
+    notifications: t('notifications'), emailTaskAssignments: t('settings_email_task_assignments'),
+    emailFindingAssignments: t('settings_email_finding_assignments'), emailInvoiceOverdue: t('settings_email_invoice_overdue'),
+    inAppNotifications: t('settings_in_app_notifications'), preferencesSaved: t('settings_preferences_saved'),
+    failedSave: t('settings_failed_save'), savePreferences: t('settings_save_preferences'), security: t('settings_security'),
+    changePassword: t('settings_change_password'), twoFactorAuth: t('settings_two_factor_auth'), enabled: t('settings_enabled'),
+    changePasswordTitle: t('settings_change_password_title'), currentPassword: t('settings_current_password'),
+    newPassword: t('settings_new_password'), confirmNewPassword: t('settings_confirm_new_password'),
+    updating: t('settings_updating'), updatePassword: t('settings_update_password'),
+  };
   const { user } = useAuth();
   const { confirm } = useAppDialog();
   const [org, setOrg] = useState<{ id: string; name: string; slug?: string | null; plan: string; logo?: string | null; primaryColor?: string | null; accentColor?: string | null; maxUsers: number; maxProjects: number; maxStorageMB: number } | null>(null);
@@ -272,9 +190,9 @@ const Settings: React.FC = () => {
     try {
       await api.org.update({ name: orgName, logo: orgLogo || undefined, primaryColor: orgPrimaryColor, accentColor: orgAccentColor });
       setOrg({ ...org, name: orgName, logo: orgLogo || null, primaryColor: orgPrimaryColor, accentColor: orgAccentColor });
-      toast.success('Organization updated');
+      toast.success(t('organization_updated'));
     } catch (e) {
-      toast.error('Failed to update');
+      toast.error(t('failed_update'));
     } finally {
       setSavingOrg(false);
     }
@@ -336,7 +254,7 @@ const Settings: React.FC = () => {
       setTwoFactorSetup(null);
       setTwoFactorCode('');
       setUser2faEnabled(true);
-      toast.success('2FA enabled');
+      toast.success(t('two_factor_enabled'));
     } catch (e: any) {
       toast.error(e?.message || copy.invalidCode);
     } finally {
@@ -352,7 +270,7 @@ const Settings: React.FC = () => {
       await api.auth.disable2fa(twoFactorDisablePw);
       setUser2faEnabled(false);
       setTwoFactorDisablePw('');
-      toast.success('2FA disabled');
+      toast.success(t('two_factor_disabled'));
     } catch (e: any) {
       toast.error(e?.message || copy.failedDisable2fa);
     } finally {
@@ -394,7 +312,7 @@ const Settings: React.FC = () => {
           issuer: ssoForm.provider === 'SAML' ? (ssoForm.issuer || undefined) : undefined,
           cert: ssoForm.provider === 'SAML' ? (ssoForm.cert || undefined) : undefined,
         });
-        toast.success('SSO config updated');
+        toast.success(t('sso_config_updated'));
       } else {
         await api.org.createSsoConfig({
           provider: ssoForm.provider,
@@ -406,13 +324,13 @@ const Settings: React.FC = () => {
           issuer: ssoForm.provider === 'SAML' ? (ssoForm.issuer || undefined) : undefined,
           cert: ssoForm.provider === 'SAML' ? (ssoForm.cert || undefined) : undefined,
         });
-        toast.success('SSO config added');
+        toast.success(t('sso_config_added'));
       }
       setSsoModalOpen(false);
       const list = await api.org.getSsoConfigs();
       setSsoConfigs(list as SsoConfigItem[]);
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to save');
+      toast.error(e?.message || t('failed_save'));
     } finally {
       setSavingSso(false);
     }
@@ -420,18 +338,18 @@ const Settings: React.FC = () => {
 
   const handleDeleteSso = async (id: string) => {
     const shouldDelete = await confirm({
-      title: 'Delete SSO Configuration',
-      message: 'Delete this SSO configuration?',
-      confirmText: 'Delete',
+      title: t('delete_sso_title'),
+      message: t('delete_sso_message'),
+      confirmText: t('delete'),
       tone: 'danger',
     });
     if (!shouldDelete) return;
     try {
       await api.org.deleteSsoConfig(id);
-      toast.success('Deleted');
+      toast.success(t('deleted'));
       setSsoConfigs((prev) => prev.filter((c) => c.id !== id));
     } catch (e) {
-      toast.error('Failed to delete');
+      toast.error(t('failed_delete'));
     }
   };
 
@@ -468,7 +386,7 @@ const Settings: React.FC = () => {
           options,
           required: cfForm.required,
         });
-        toast.success('Custom field updated');
+        toast.success(t('custom_field_updated'));
       } else {
         await api.customFields.createDef({
           entityType: cfForm.entityType,
@@ -478,13 +396,13 @@ const Settings: React.FC = () => {
           options,
           required: cfForm.required,
         });
-        toast.success('Custom field added');
+        toast.success(t('custom_field_added'));
       }
       setCfModalOpen(false);
       const list = await api.customFields.listDefs();
       setCustomFieldDefs(list as CustomFieldDefItem[]);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to save');
+      toast.error(err?.message || t('failed_save'));
     } finally {
       setSavingCf(false);
     }
@@ -492,18 +410,18 @@ const Settings: React.FC = () => {
 
   const handleDeleteCf = async (id: string) => {
     const shouldDelete = await confirm({
-      title: 'Delete Custom Field',
-      message: 'Delete this custom field? Values will be removed.',
-      confirmText: 'Delete',
+      title: t('delete_custom_field_title'),
+      message: t('delete_custom_field_message'),
+      confirmText: t('delete'),
       tone: 'danger',
     });
     if (!shouldDelete) return;
     try {
       await api.customFields.deleteDef(id);
-      toast.success('Deleted');
+      toast.success(t('deleted'));
       setCustomFieldDefs((prev) => prev.filter((c) => c.id !== id));
     } catch (e) {
-      toast.error('Failed to delete');
+      toast.error(t('failed_delete'));
     }
   };
 
@@ -529,7 +447,7 @@ const Settings: React.FC = () => {
           clientId: slaForm.clientId || undefined,
           enabled: slaForm.enabled,
         });
-        toast.success('SLA policy updated');
+        toast.success(t('sla_policy_updated'));
       } else {
         await api.sla.createPolicy({
           name: slaForm.name,
@@ -538,13 +456,13 @@ const Settings: React.FC = () => {
           clientId: slaForm.clientId || undefined,
           enabled: slaForm.enabled,
         });
-        toast.success('SLA policy added');
+        toast.success(t('sla_policy_added'));
       }
       setSlaModalOpen(false);
       const list = await api.sla.listPolicies();
       setSlaPolicies(list as SlaPolicyItem[]);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to save');
+      toast.error(err?.message || t('failed_save'));
     } finally {
       setSavingSla(false);
     }
@@ -552,18 +470,18 @@ const Settings: React.FC = () => {
 
   const handleDeleteSla = async (id: string) => {
     const shouldDelete = await confirm({
-      title: 'Delete SLA Policy',
-      message: 'Delete this SLA policy? Trackers will be removed.',
-      confirmText: 'Delete',
+      title: t('delete_sla_title'),
+      message: t('delete_sla_message'),
+      confirmText: t('delete'),
       tone: 'danger',
     });
     if (!shouldDelete) return;
     try {
       await api.sla.deletePolicy(id);
-      toast.success('Deleted');
+      toast.success(t('deleted'));
       setSlaPolicies((prev) => prev.filter((p) => p.id !== id));
     } catch (e) {
-      toast.error('Failed to delete');
+      toast.error(t('failed_delete'));
     }
   };
 
@@ -571,9 +489,9 @@ const Settings: React.FC = () => {
     setCheckingBreaches(true);
     try {
       const res = await api.sla.checkBreaches();
-      toast.success(res?.checked ? `Checked ${res.checked} breached SLAs` : 'No breaches found');
+      toast.success(res?.checked ? t('breaches_checked', { count: res.checked }) : t('no_breaches_found'));
     } catch (e) {
-      toast.error('Failed to check breaches');
+      toast.error(t('failed_check_breaches'));
     } finally {
       setCheckingBreaches(false);
     }
@@ -583,31 +501,31 @@ const Settings: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold font-display text-white">{t('settings')}</h1>
-        <p className="text-slate-400">{copy.subtitle}</p>
+        <p className="text-slate-400">{t('settings_subtitle')}</p>
       </div>
 
       {org && user?.role === Role.SUPER_ADMIN && (
-        <GlassCard title="Organization" className="flex items-center gap-2">
+        <GlassCard title={t('organization')} className="flex items-center gap-2">
           <Building2 className="w-5 h-5 text-cyan-500" />
           <div className="flex-1 space-y-4">
             <div>
-              <Label>Organization name</Label>
-              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} className="mt-1 max-w-md" placeholder="Company name" />
+              <Label>{t('organization_name')}</Label>
+              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} className="mt-1 max-w-md" placeholder={t('organization_name')} />
             </div>
             <div>
-              <Label>Logo URL (optional)</Label>
+              <Label>{t('logo_url_optional')}</Label>
               <Input value={orgLogo} onChange={(e) => setOrgLogo(e.target.value)} className="mt-1 max-w-md" placeholder="https://..." />
             </div>
             <div className="flex gap-4 flex-wrap">
               <div>
-                <Label>Primary color</Label>
+                <Label>{t('primary_color')}</Label>
                 <div className="flex gap-2 mt-1">
                   <input type="color" value={orgPrimaryColor} onChange={(e) => setOrgPrimaryColor(e.target.value)} className="w-10 h-10 rounded border border-slate-600 cursor-pointer" />
                   <Input value={orgPrimaryColor} onChange={(e) => setOrgPrimaryColor(e.target.value)} className="max-w-[120px]" />
                 </div>
               </div>
               <div>
-                <Label>Accent color</Label>
+                <Label>{t('accent_color')}</Label>
                 <div className="flex gap-2 mt-1">
                   <input type="color" value={orgAccentColor} onChange={(e) => setOrgAccentColor(e.target.value)} className="w-10 h-10 rounded border border-slate-600 cursor-pointer" />
                   <Input value={orgAccentColor} onChange={(e) => setOrgAccentColor(e.target.value)} className="max-w-[120px]" />
@@ -616,34 +534,34 @@ const Settings: React.FC = () => {
             </div>
             {usage && (
               <div className="flex flex-wrap gap-4 p-3 rounded-lg bg-slate-800/30 border border-slate-700/50">
-                <span className="text-slate-400 text-sm"><BarChart3 className="w-4 h-4 inline mr-1" /> Users: <strong className="text-slate-200">{usage.users}</strong> / {org.maxUsers}</span>
-                <span className="text-slate-400 text-sm">Projects: <strong className="text-slate-200">{usage.projects}</strong> / {org.maxProjects}</span>
-                <span className="text-slate-400 text-sm">Storage: <strong className="text-slate-200">{usage.storageUsedMB} MB</strong> / {org.maxStorageMB} MB</span>
-                <span className="text-slate-500 text-sm">Plan: <strong>{org.plan}</strong></span>
+                <span className="text-slate-400 text-sm"><BarChart3 className="w-4 h-4 inline me-1" /> {t('users_label')}: <strong className="text-slate-200">{usage.users}</strong> / {org.maxUsers}</span>
+                <span className="text-slate-400 text-sm">{t('projects')}: <strong className="text-slate-200">{usage.projects}</strong> / {org.maxProjects}</span>
+                <span className="text-slate-400 text-sm">{t('storage_label')}: <strong className="text-slate-200">{usage.storageUsedMB} MB</strong> / {org.maxStorageMB} MB</span>
+                <span className="text-slate-500 text-sm">{t('plan_label')}: <strong>{org.plan}</strong></span>
               </div>
             )}
-            <Button onClick={handleSaveOrg} disabled={savingOrg}>Save</Button>
+            <Button onClick={handleSaveOrg} disabled={savingOrg}>{t('save')}</Button>
           </div>
         </GlassCard>
       )}
 
       {user?.role === Role.SUPER_ADMIN && (
-        <GlassCard title="SSO / Single Sign-On" className="flex items-center gap-2">
+        <GlassCard title={t('sso_configuration')} className="flex items-center gap-2">
           <Key className="w-5 h-5 text-cyan-500" />
           <div className="flex-1 space-y-4">
-            <p className="text-slate-400 text-sm">Configure Google OAuth or SAML SSO. Use organization slug on the login page (?org=slug) to show SSO options.</p>
+            <p className="text-slate-400 text-sm">{t('sso_description')}</p>
             {org?.slug && (
-              <p className="text-slate-500 text-xs">Login URL: <code className="bg-slate-800 px-1 rounded">?org={org.slug}</code> then &quot;Sign in with Google&quot; or &quot;Sign in with SSO&quot;</p>
+              <p className="text-slate-500 text-xs">{t('login_url')}: <code dir="ltr" className="bg-slate-800 px-1 rounded">?org={org.slug}</code> {t('sign_in_with_google_or_sso')}</p>
             )}
             <div className="space-y-2">
               {ssoConfigs.map((c) => (
                 <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-800/30 border border-slate-700/50">
                   <div>
                     <span className="font-medium text-white">{c.name}</span>
-                    <span className="ml-2 text-slate-500 text-sm">{c.provider}</span>
-                    {c.provider === 'GOOGLE' && c.clientId && <span className="ml-2 text-slate-600 text-xs">Client ID: {c.clientId.slice(0, 12)}…</span>}
-                    {c.provider === 'SAML' && c.entryPoint && <span className="ml-2 text-slate-600 text-xs">Entry: {c.entryPoint.slice(0, 30)}…</span>}
-                    {!c.enabled && <span className="ml-2 text-[hsl(var(--brand-warning))] text-xs">Disabled</span>}
+                    <span className="ms-2 text-slate-500 text-sm">{c.provider}</span>
+                    {c.provider === 'GOOGLE' && c.clientId && <span className="ms-2 text-slate-600 text-xs">{t('sso_client_id_entry')}: {c.clientId.slice(0, 12)}…</span>}
+                    {c.provider === 'SAML' && c.entryPoint && <span className="ms-2 text-slate-600 text-xs">{t('sso_entry_point')}: {c.entryPoint.slice(0, 30)}…</span>}
+                    {!c.enabled && <span className="ms-2 text-[hsl(var(--brand-warning))] text-xs">{t('disabled')}</span>}
                   </div>
                   <div className="flex gap-2">
                     <Button type="button" variant="ghost" size="sm" aria-label={`Edit SSO configuration: ${c.name}`} onClick={() => openSsoModal(c)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
@@ -651,15 +569,15 @@ const Settings: React.FC = () => {
                   </div>
                 </div>
               ))}
-              {ssoConfigs.length === 0 && <p className="text-slate-500 text-sm">No SSO configurations.</p>}
+              {ssoConfigs.length === 0 && <p className="text-slate-500 text-sm">{t('no_sso_configurations')}</p>}
             </div>
             <Button variant="outline" onClick={() => openSsoModal()}>
-              <Plus className="w-4 h-4 mr-2" /> Add SSO (Google / SAML)
+              <Plus className="w-4 h-4 me-2" /> {t('add_sso')}
             </Button>
-            <Modal isOpen={ssoModalOpen} onClose={() => setSsoModalOpen(false)} title={ssoEditing ? 'Edit SSO config' : 'Add SSO (Google or SAML)'}>
+            <Modal isOpen={ssoModalOpen} onClose={() => setSsoModalOpen(false)} title={ssoEditing ? t('edit_sso_config') : t('add_sso_config')}>
               <form onSubmit={handleSaveSso} className="space-y-4">
                 <div>
-                  <Label>Provider</Label>
+                  <Label>{t('provider')}</Label>
                   <select
                     value={ssoForm.provider}
                     onChange={(e) => setSsoForm((f) => ({ ...f, provider: e.target.value as 'GOOGLE' | 'SAML' }))}
@@ -671,33 +589,33 @@ const Settings: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <Label>Display name</Label>
+                  <Label>{t('display_name')}</Label>
                   <Input value={ssoForm.name} onChange={(e) => setSsoForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Google Workspace / Acme SAML" required />
                 </div>
                 {ssoForm.provider === 'GOOGLE' && (
                   <>
                     <div>
-                      <Label>Client ID</Label>
-                      <Input value={ssoForm.clientId} onChange={(e) => setSsoForm((f) => ({ ...f, clientId: e.target.value }))} placeholder="Google OAuth Client ID" />
+                      <Label>{t('client_id')}</Label>
+                      <Input value={ssoForm.clientId} onChange={(e) => setSsoForm((f) => ({ ...f, clientId: e.target.value }))} placeholder={t('client_id')} />
                     </div>
                     <div>
-                      <Label>Client Secret {ssoEditing && <span className="text-slate-500 text-xs">(leave blank to keep current)</span>}</Label>
-                      <Input type="password" value={ssoForm.clientSecret} onChange={(e) => setSsoForm((f) => ({ ...f, clientSecret: e.target.value }))} placeholder="Google OAuth Client Secret" />
+                      <Label>{t('client_secret')} {ssoEditing && <span className="text-slate-500 text-xs">{t('leave_blank_keep_current')}</span>}</Label>
+                      <Input type="password" value={ssoForm.clientSecret} onChange={(e) => setSsoForm((f) => ({ ...f, clientSecret: e.target.value }))} placeholder={t('client_secret')} />
                     </div>
                   </>
                 )}
                 {ssoForm.provider === 'SAML' && (
                   <>
                     <div>
-                      <Label>IdP Entry point URL</Label>
+                      <Label>{t('idp_entry_point_url')}</Label>
                       <Input value={ssoForm.entryPoint} onChange={(e) => setSsoForm((f) => ({ ...f, entryPoint: e.target.value }))} placeholder="https://idp.example.com/sso" />
                     </div>
                     <div>
-                      <Label>Issuer / Entity ID</Label>
-                      <Input value={ssoForm.issuer} onChange={(e) => setSsoForm((f) => ({ ...f, issuer: e.target.value }))} placeholder="Arena360 or your SP entity ID" />
+                      <Label>{t('issuer_entity_id')}</Label>
+                      <Input value={ssoForm.issuer} onChange={(e) => setSsoForm((f) => ({ ...f, issuer: e.target.value }))} placeholder={t('issuer_example')} />
                     </div>
                     <div>
-                      <Label>IdP certificate (PEM)</Label>
+                      <Label>{t('idp_certificate_pem')}</Label>
                       <textarea
                         value={ssoForm.cert}
                         onChange={(e) => setSsoForm((f) => ({ ...f, cert: e.target.value }))}
@@ -710,11 +628,11 @@ const Settings: React.FC = () => {
                 )}
                 <div className="flex items-center gap-2">
                   <input type="checkbox" id="sso-enabled" checked={ssoForm.enabled} onChange={(e) => setSsoForm((f) => ({ ...f, enabled: e.target.checked }))} className="rounded border-slate-600" />
-                  <Label htmlFor="sso-enabled">Enabled</Label>
+                  <Label htmlFor="sso-enabled">{t('enabled')}</Label>
                 </div>
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setSsoModalOpen(false)}>Cancel</Button>
-                  <Button type="submit" disabled={savingSso}>{savingSso ? 'Saving…' : 'Save'}</Button>
+                  <Button type="button" variant="ghost" onClick={() => setSsoModalOpen(false)}>{t('cancel')}</Button>
+                  <Button type="submit" disabled={savingSso}>{savingSso ? t('saving') : t('save')}</Button>
                 </div>
               </form>
             </Modal>
@@ -723,16 +641,16 @@ const Settings: React.FC = () => {
       )}
 
       {user?.role === Role.SUPER_ADMIN && (
-        <GlassCard title="Custom field definitions" className="flex items-center gap-2">
+        <GlassCard title={t('custom_field_definitions')} className="flex items-center gap-2">
           <List className="w-5 h-5 text-cyan-500" />
           <div className="flex-1 space-y-4">
-            <p className="text-slate-400 text-sm">Define custom fields for Projects, Tasks, and Clients. They appear in detail views.</p>
+            <p className="text-slate-400 text-sm">{t('custom_fields_description')}</p>
             <div className="flex gap-2 items-center">
-              <span className="text-slate-500 text-sm">Entity:</span>
+              <span className="text-slate-500 text-sm">{t('entity')}:</span>
               <select value={cfEntityFilter} onChange={(e) => setCfEntityFilter(e.target.value as any)} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
-                <option value="PROJECT">Project</option>
-                <option value="TASK">Task</option>
-                <option value="CLIENT">Client</option>
+                <option value="PROJECT">{t('project')}</option>
+                <option value="TASK">{t('task')}</option>
+                <option value="CLIENT">{t('client')}</option>
               </select>
             </div>
             <div className="space-y-2">
@@ -746,52 +664,52 @@ const Settings: React.FC = () => {
                   </div>
                 </div>
               ))}
-              {customFieldDefs.filter((d) => d.entityType === cfEntityFilter).length === 0 && <p className="text-slate-500 text-sm">No custom fields for this entity.</p>}
+              {customFieldDefs.filter((d) => d.entityType === cfEntityFilter).length === 0 && <p className="text-slate-500 text-sm">{t('no_custom_fields')}</p>}
             </div>
             <Button variant="outline" onClick={() => openCfModal()}>
-              <Plus className="w-4 h-4 mr-2" /> Add custom field
+              <Plus className="w-4 h-4 me-2" /> {t('add_custom_field')}
             </Button>
             <Modal isOpen={cfModalOpen} onClose={() => setCfModalOpen(false)} title={cfEditing ? 'Edit custom field' : 'Add custom field'}>
               <form onSubmit={handleSaveCf} className="space-y-4">
                 <div>
-                  <Label>Entity type</Label>
+                  <Label>{t('entity_type')}</Label>
                   <select value={cfForm.entityType} onChange={(e) => setCfForm((f) => ({ ...f, entityType: e.target.value as any }))} className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white" disabled={!!cfEditing}>
-                    <option value="PROJECT">Project</option>
-                    <option value="TASK">Task</option>
-                    <option value="CLIENT">Client</option>
+                    <option value="PROJECT">{t('project')}</option>
+                    <option value="TASK">{t('task')}</option>
+                    <option value="CLIENT">{t('client')}</option>
                   </select>
                 </div>
                 <div>
-                  <Label>Key (e.g. region)</Label>
+                  <Label>{t('field_key_hint')}</Label>
                   <Input value={cfForm.key} onChange={(e) => setCfForm((f) => ({ ...f, key: e.target.value }))} placeholder="region" required disabled={!!cfEditing} className="mt-1" />
                 </div>
                 <div>
-                  <Label>Label</Label>
-                  <Input value={cfForm.label} onChange={(e) => setCfForm((f) => ({ ...f, label: e.target.value }))} placeholder="Region" required className="mt-1" />
+                  <Label>{t('field_label')}</Label>
+                  <Input value={cfForm.label} onChange={(e) => setCfForm((f) => ({ ...f, label: e.target.value }))} placeholder={t('field_label')} required className="mt-1" />
                 </div>
                 <div>
-                  <Label>Field type</Label>
+                  <Label>{t('field_type')}</Label>
                   <select value={cfForm.fieldType} onChange={(e) => setCfForm((f) => ({ ...f, fieldType: e.target.value }))} className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white">
-                    <option value="TEXT">Text</option>
-                    <option value="NUMBER">Number</option>
-                    <option value="DATE">Date</option>
-                    <option value="SELECT">Select</option>
-                    <option value="CHECKBOX">Checkbox</option>
+                    <option value="TEXT">{t('text')}</option>
+                    <option value="NUMBER">{t('number')}</option>
+                    <option value="DATE">{t('date')}</option>
+                    <option value="SELECT">{t('select')}</option>
+                    <option value="CHECKBOX">{t('checkbox')}</option>
                   </select>
                 </div>
                 {cfForm.fieldType === 'SELECT' && (
                   <div>
-                    <Label>Options (one per line)</Label>
-                    <textarea value={cfForm.optionsStr} onChange={(e) => setCfForm((f) => ({ ...f, optionsStr: e.target.value }))} rows={4} className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white" placeholder="Option A\nOption B" />
+                    <Label>{t('options_one_per_line')}</Label>
+                    <textarea value={cfForm.optionsStr} onChange={(e) => setCfForm((f) => ({ ...f, optionsStr: e.target.value }))} rows={4} className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white" placeholder={t('option_a_example')} />
                   </div>
                 )}
                 <div className="flex items-center gap-2">
                   <input type="checkbox" id="cf-required" checked={cfForm.required} onChange={(e) => setCfForm((f) => ({ ...f, required: e.target.checked }))} className="rounded border-slate-600" />
-                  <Label htmlFor="cf-required">Required</Label>
+                  <Label htmlFor="cf-required">{t('required')}</Label>
                 </div>
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setCfModalOpen(false)}>Cancel</Button>
-                  <Button type="submit" disabled={savingCf}>{savingCf ? 'Saving…' : 'Save'}</Button>
+                  <Button type="button" variant="ghost" onClick={() => setCfModalOpen(false)}>{t('cancel')}</Button>
+                  <Button type="submit" disabled={savingCf}>{savingCf ? t('saving') : t('save')}</Button>
                 </div>
               </form>
             </Modal>
@@ -800,62 +718,62 @@ const Settings: React.FC = () => {
       )}
 
       {user?.role === Role.SUPER_ADMIN && (
-        <GlassCard title="SLA policies" className="flex items-center gap-2">
+        <GlassCard title={t('sla_policies')} className="flex items-center gap-2">
           <Clock className="w-5 h-5 text-cyan-500" />
           <div className="flex-1 space-y-4">
-            <p className="text-slate-400 text-sm">Define response and resolution SLAs for tasks and findings. Breach checks notify OPS/Admins.</p>
+            <p className="text-slate-400 text-sm">{t('sla_description')}</p>
             <div className="flex gap-2 items-center flex-wrap">
-              <span className="text-slate-500 text-sm">Entity:</span>
+              <span className="text-slate-500 text-sm">{t('entity')}:</span>
               <select value={slaEntityFilter} onChange={(e) => setSlaEntityFilter(e.target.value as any)} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
-                <option value="TASK">Task</option>
-                <option value="FINDING">Finding</option>
+                <option value="TASK">{t('task')}</option>
+                <option value="FINDING">{t('finding')}</option>
               </select>
-              <Button variant="outline" size="sm" onClick={handleCheckBreaches} disabled={checkingBreaches}>{checkingBreaches ? 'Checking…' : 'Check breaches'}</Button>
+              <Button variant="outline" size="sm" onClick={handleCheckBreaches} disabled={checkingBreaches}>{checkingBreaches ? t('checking') : t('check_breaches')}</Button>
             </div>
             <div className="space-y-2">
               {slaPolicies.filter((p) => p.entityType === slaEntityFilter).map((p) => (
                 <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-800/30 border border-slate-700/50">
                   <span className="font-medium text-white">{p.name}</span>
-                  <span className="text-slate-500 text-sm">{p.targetHours}h {!p.enabled && <span className="text-[hsl(var(--brand-warning))]">Disabled</span>}</span>
+                  <span className="text-slate-500 text-sm">{p.targetHours}h {!p.enabled && <span className="text-[hsl(var(--brand-warning))]">{t('disabled')}</span>}</span>
                   <div className="flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit SLA policy: ${p.name}`} onClick={() => openSlaModal(p)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
-                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete SLA policy: ${p.name}`} onClick={() => handleDeleteSla(p.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`${t('edit_sla_policy')}: ${p.name}`} onClick={() => openSlaModal(p)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`${t('delete_sla_title')}: ${p.name}`} onClick={() => handleDeleteSla(p.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}
-              {slaPolicies.filter((p) => p.entityType === slaEntityFilter).length === 0 && <p className="text-slate-500 text-sm">No SLA policies for this entity.</p>}
+              {slaPolicies.filter((p) => p.entityType === slaEntityFilter).length === 0 && <p className="text-slate-500 text-sm">{t('no_sla_policies')}</p>}
             </div>
             <Button variant="outline" onClick={() => openSlaModal()}>
-              <Plus className="w-4 h-4 mr-2" /> Add SLA policy
+              <Plus className="w-4 h-4 me-2" /> {t('add_sla_policy')}
             </Button>
-            <Modal isOpen={slaModalOpen} onClose={() => setSlaModalOpen(false)} title={slaEditing ? 'Edit SLA policy' : 'Add SLA policy'}>
+            <Modal isOpen={slaModalOpen} onClose={() => setSlaModalOpen(false)} title={slaEditing ? t('edit_sla_policy') : t('add_sla_policy')}>
               <form onSubmit={handleSaveSla} className="space-y-4">
                 <div>
-                  <Label>Name</Label>
+                  <Label>{t('policy_name')}</Label>
                   <Input value={slaForm.name} onChange={(e) => setSlaForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Task response 24h" required className="mt-1" />
                 </div>
                 <div>
-                  <Label>Entity type</Label>
+                  <Label>{t('entity_type')}</Label>
                   <select value={slaForm.entityType} onChange={(e) => setSlaForm((f) => ({ ...f, entityType: e.target.value as any }))} className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white" disabled={!!slaEditing}>
-                    <option value="TASK">Task</option>
-                    <option value="FINDING">Finding</option>
+                    <option value="TASK">{t('task')}</option>
+                    <option value="FINDING">{t('finding')}</option>
                   </select>
                 </div>
                 <div>
-                  <Label>Target (hours)</Label>
+                  <Label>{t('target_hours')}</Label>
                   <Input type="number" min={1} value={slaForm.targetHours} onChange={(e) => setSlaForm((f) => ({ ...f, targetHours: parseInt(e.target.value, 10) || 24 }))} className="mt-1" />
                 </div>
                 <div>
-                  <Label>Client ID (optional — leave blank for all)</Label>
+                  <Label>{t('client_id_optional')}</Label>
                   <Input value={slaForm.clientId} onChange={(e) => setSlaForm((f) => ({ ...f, clientId: e.target.value }))} placeholder="cuid" className="mt-1" />
                 </div>
                 <div className="flex items-center gap-2">
                   <input type="checkbox" id="sla-enabled" checked={slaForm.enabled} onChange={(e) => setSlaForm((f) => ({ ...f, enabled: e.target.checked }))} className="rounded border-slate-600" />
-                  <Label htmlFor="sla-enabled">Enabled</Label>
+                  <Label htmlFor="sla-enabled">{t('enabled')}</Label>
                 </div>
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setSlaModalOpen(false)}>Cancel</Button>
-                  <Button type="submit" disabled={savingSla}>{savingSla ? 'Saving…' : 'Save'}</Button>
+                  <Button type="button" variant="ghost" onClick={() => setSlaModalOpen(false)}>{t('cancel')}</Button>
+                  <Button type="submit" disabled={savingSla}>{savingSla ? t('saving') : t('save')}</Button>
                 </div>
               </form>
             </Modal>
@@ -1005,7 +923,7 @@ const Settings: React.FC = () => {
               <p className="text-slate-400">{user?.email}</p>
               <div className="flex items-center gap-1.5 bg-slate-800/50 px-2 py-0.5 rounded border border-slate-700/50">
                 <code className="text-[10px] text-slate-500 font-mono">{user?.id}</code>
-                <CopyButton value={user?.id || ''} className="scale-75 origin-left" />
+                <CopyButton value={user?.id || ''} className="scale-75 origin-left rtl:origin-right" />
               </div>
             </div>
             <p className="text-cyan-500 text-sm mt-1">{user?.role}</p>
@@ -1029,10 +947,12 @@ const Settings: React.FC = () => {
                     <span className="text-slate-300">{label}</span>
                     <button
                       type="button"
+                      aria-label={label}
+                      aria-pressed={notifPrefs[key]}
                       onClick={() => setNotifPrefs(prev => prev ? { ...prev, [key]: !prev[key] } : prev)}
                       className={`w-10 h-5 rounded-full border relative transition-colors ${notifPrefs[key] ? 'bg-cyan-600 border-cyan-500' : 'bg-slate-700 border-slate-600'}`}
                     >
-                      <div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full transition-all ${notifPrefs[key] ? 'right-1 bg-white' : 'left-1 bg-slate-400'}`} />
+                      <div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full transition-all ${notifPrefs[key] ? 'end-1 bg-white' : 'start-1 bg-slate-400'}`} />
                     </button>
                   </div>
                 ))}

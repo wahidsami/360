@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectSpeechVoice, SpeechGuidanceService, SpeechPlatform } from './speechGuidance';
+import { DEFAULT_SPEECH_ANNOUNCEMENTS, selectSpeechVoice, SpeechGuidanceService, SpeechPlatform } from './speechGuidance';
 
 class FakeSynthesis {
   voices: SpeechSynthesisVoice[] = [];
@@ -151,6 +151,35 @@ describe('speech guidance service', () => {
     service.dispose();
   });
 
+  it('announces navigation context from the global preference without a manual reading session', async () => {
+    const synthesis = new FakeSynthesis();
+    synthesis.voices = [voice('en-US')];
+    const service = makeService(synthesis);
+    service.configure({ enabled: true, announcements: { ...DEFAULT_SPEECH_ANNOUNCEMENTS } });
+    expect(service.getSnapshot().sessionActive).toBe(false);
+    expect(service.navigationChanged('Clients', 'en')).toBeUndefined();
+    await vi.waitFor(() => expect(synthesis.spoken).toHaveLength(1));
+    expect(synthesis.spoken[0].text).toBe('Clients');
+    service.configure({ enabled: false, announcements: { ...DEFAULT_SPEECH_ANNOUNCEMENTS } });
+    expect(service.getSnapshot()).toMatchObject({ enabled: false, speaking: false, queued: 0 });
+    service.dispose();
+  });
+
+  it('replaces stale normal context while preserving important messages', async () => {
+    const synthesis = new FakeSynthesis();
+    synthesis.voices = [voice('en-US')];
+    const service = makeService(synthesis);
+    service.configure({ enabled: true, announcements: { ...DEFAULT_SPEECH_ANNOUNCEMENTS } });
+    service.announce('Focused on Search', 'en');
+    await vi.waitFor(() => expect(synthesis.spoken).toHaveLength(1));
+    service.announce('Export complete', 'en', 'important');
+    service.announceContext('Focused on Clients', 'en', 'focus:clients');
+    synthesis.finishCurrent();
+    await vi.waitFor(() => expect(synthesis.spoken).toHaveLength(2));
+    expect(synthesis.spoken[1].text).toBe('Export complete');
+    service.dispose();
+  });
+
   it('reports unsupported speech and refuses to queue content', () => {
     const service = new SpeechGuidanceService(null);
     expect(service.getSnapshot().supported).toBe(false);
@@ -171,6 +200,11 @@ describe('speech guidance service', () => {
     await vi.waitFor(() => expect(synthesis.spoken).toHaveLength(1));
     expect(service.announce('Table row', 'en', 'normal', undefined, 'tableExploration')).toBe(false);
     expect(service.announce('Loading', 'en', 'normal', undefined, 'loadingProgress')).toBe(true);
+    service.configure({
+      enabled: true,
+      announcements: { navigation: true, tableExploration: false, loadingProgress: false, errorsWarnings: true, completionExports: true },
+    });
+    expect(service.getSnapshot().queued).toBe(0);
 
     service.configure({
       enabled: false,

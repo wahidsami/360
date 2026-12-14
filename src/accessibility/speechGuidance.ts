@@ -39,6 +39,7 @@ interface SpeechRequest {
   priority: SpeechPriority;
   type: 'reading' | 'announcement';
   dedupeKey?: string;
+  category?: SpeechAnnouncementCategory;
 }
 
 function browserSpeechPlatform(): SpeechPlatform | null {
@@ -108,6 +109,10 @@ export class SpeechGuidanceService {
     return this.enabled && this.sessionActive && !this.muted;
   }
 
+  isAnnouncementEnabled() {
+    return this.enabled && !this.muted;
+  }
+
   configure(options: { enabled: boolean; announcements: SpeechAnnouncementPreferences }) {
     this.announcementPreferences = { ...options.announcements };
     if (this.enabled && !options.enabled) {
@@ -117,7 +122,10 @@ export class SpeechGuidanceService {
       return;
     }
     this.enabled = options.enabled;
+    this.queue = this.queue.filter((request) => !request.category || this.announcementPreferences[request.category]);
+    if (this.activeRequest?.category && !this.announcementPreferences[this.activeRequest.category]) this.cancelActiveKeepQueue();
     this.publish();
+    if (!this.activeRequest) void this.pump();
   }
 
   getAvailableVoices() {
@@ -144,7 +152,7 @@ export class SpeechGuidanceService {
     category: SpeechAnnouncementCategory = 'navigation',
   ) {
     const clean = text.trim();
-    if (!this.platform || !clean || !this.isSessionActive() || !this.announcementPreferences[category]) return false;
+    if (!this.platform || !clean || !this.isAnnouncementEnabled() || !this.announcementPreferences[category]) return false;
     const key = `${normalizeSpeechLanguage(language)}:${dedupeKey || clean}`;
     const now = Date.now();
     const previous = this.recentAnnouncements.get(key);
@@ -160,6 +168,7 @@ export class SpeechGuidanceService {
       priority,
       type: 'announcement',
       dedupeKey: key,
+      category,
     };
     if (priority === 'important' && this.activeRequest?.type === 'announcement' && this.activeRequest.priority === 'normal') {
       this.cancelActiveKeepQueue();
@@ -176,8 +185,18 @@ export class SpeechGuidanceService {
     return true;
   }
 
+  announceContext(text: string, language: string, dedupeKey?: string, category: SpeechAnnouncementCategory = 'navigation') {
+    if (!this.isAnnouncementEnabled() || !this.announcementPreferences[category]) return false;
+    const key = `${normalizeSpeechLanguage(language)}:${dedupeKey || text.trim()}`;
+    const previous = this.recentAnnouncements.get(key);
+    if (previous !== undefined && Date.now() - previous < 2500) return false;
+    this.queue = this.queue.filter((request) => request.type !== 'announcement' || request.priority !== 'normal');
+    if (this.activeRequest?.type === 'announcement' && this.activeRequest.priority === 'normal') this.cancelActiveKeepQueue();
+    return this.announce(text, language, 'normal', dedupeKey, category);
+  }
+
   navigationChanged(pageHeading: string, language: string) {
-    const shouldAnnounce = this.isSessionActive();
+    const shouldAnnounce = this.isAnnouncementEnabled();
     this.cancelCurrentAndQueue();
     if (shouldAnnounce && pageHeading.trim()) {
       this.announce(pageHeading.trim(), language, 'normal', `route:${pageHeading.trim()}`, 'navigation');

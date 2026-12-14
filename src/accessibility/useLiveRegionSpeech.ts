@@ -68,7 +68,7 @@ export function useLiveRegionSpeech(language: string) {
   const state = useSyncExternalStore(speechGuidance.subscribe, speechGuidance.getSnapshot, speechGuidance.getSnapshot);
 
   useEffect(() => {
-    if (!state.sessionActive || state.muted || typeof document === 'undefined') return;
+    if (!state.enabled || state.muted || typeof document === 'undefined') return;
     return observeLiveRegions(document.body, (message, priority, category) => speechGuidance.announce(message, language, priority, undefined, category));
-  }, [language, state.sessionActive, state.muted]);
+  }, [language, state.enabled, state.muted]);
 }
