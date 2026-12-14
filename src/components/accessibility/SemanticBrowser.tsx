@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Button } from '../ui/UIComponents';
 import { SemanticItem, discoverSemanticItems } from '../../accessibility/semanticDiscovery';
 import { speechGuidance } from '../../accessibility/speechGuidance';
+import { startTableRowNavigation } from '../../accessibility/tableNavigation';
 
 interface SemanticBrowserProps {
   open: boolean;
@@ -83,6 +84,22 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
   useEffect(() => () => focusCleanupRef.current?.(), []);
 
   const enterScope = (item: SemanticItem) => {
+    if (item.kind === 'table' && item.element instanceof HTMLTableElement) {
+      onClose();
+      window.requestAnimationFrame(() => {
+        if (!item.element.isConnected) return;
+        startTableRowNavigation(item.element, i18n.language, {
+          rowMode: t('table_row_mode'),
+          rowModeInstructions: t('table_row_mode_instructions'),
+          exploreMode: t('table_explore_mode'),
+          exitExploreMode: t('table_exit_explore_mode'),
+          rowPosition: (position, total, value) => t('table_row_position', { position, total, value }),
+          emptyTable: t('table_empty'),
+          cellValue: (column, value) => t('table_cell_value', { column, value }),
+        });
+      });
+      return;
+    }
     setScopeStack((previous) => [...previous, { element: item.element, label: item.label }]);
     speechGuidance.announce(`${t('semantic_enter')} ${item.label}`, i18n.language, 'normal');
   };

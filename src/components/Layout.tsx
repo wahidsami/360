@@ -17,6 +17,7 @@ import { SemanticBrowser } from './accessibility/SemanticBrowser';
 import { SpokenGuidanceBridge } from './accessibility/SpokenGuidanceBridge';
 import { api } from '../services/api';
 import { speechGuidance } from '../accessibility/speechGuidance';
+import { stopTableRowNavigation } from '../accessibility/tableNavigation';
 
 const API_WS_URL = import.meta.env.VITE_API_URL || '';
 
@@ -132,6 +133,7 @@ export const Layout: React.FC = () => {
 
   useEffect(() => {
     setSemanticBrowserOpen(false);
+    stopTableRowNavigation();
   }, [location.pathname]);
 
   useEffect(() => {

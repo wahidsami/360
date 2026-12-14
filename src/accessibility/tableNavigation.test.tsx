@@ -1,0 +1,134 @@
+import React from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { speechGuidance } from './speechGuidance';
+import { startTableRowNavigation, stopTableRowNavigation, TableNavigationMessages } from './tableNavigation';
+
+const messages: TableNavigationMessages = {
+  rowMode: 'Row navigation mode.',
+  rowModeInstructions: 'Use Up and Down to select rows. Enter explores. Tab visits cells and controls. Escape returns.',
+  exploreMode: 'Row exploration mode.',
+  exitExploreMode: 'Returned to row navigation mode.',
+  rowPosition: (position, total, value) => `Row ${position} of ${total}: ${value}`,
+  emptyTable: 'This table has no available data rows.',
+  cellValue: (column, value) => `${column}: ${value}`,
+};
+
+function TableFixture({ rows = ['Alpha', 'Beta'] }: { rows?: string[] }) {
+  return <table aria-label="Records"><thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+    <tbody>{rows.map((name) => <tr key={name}><td>{name}</td><td>Active</td><td><button type="button">Open {name}</button></td></tr>)}</tbody>
+  </table>;
+}
+
+afterEach(() => {
+  stopTableRowNavigation();
+  vi.restoreAllMocks();
+});
+
+describe('shared native table row navigation', () => {
+  it('enters row navigation, selects rows, explores static cells and actions, and escapes to the same row', async () => {
+    const user = userEvent.setup();
+    render(<TableFixture />);
+    const table = screen.getByRole('table', { name: 'Records' }) as HTMLTableElement;
+    startTableRowNavigation(table, 'en', messages);
+    const rows = table.querySelectorAll('tbody tr');
+    expect(document.activeElement).toBe(rows[0]);
+    expect(rows[0].getAttribute('tabindex')).toBe('0');
+    expect(table.getAttribute('aria-describedby')).toContain('table-navigation-');
+
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(rows[1]);
+    expect(rows[0].hasAttribute('tabindex')).toBe(false);
+    expect(rows[1].className).toContain('focus-visible:outline');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Row 2 of 2: Beta, Active, Open Beta'));
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(rows[1].querySelector('td'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Name: Beta'));
+    await user.keyboard('{Tab}');
+    expect(document.activeElement).toBe(rows[1].querySelectorAll('td')[1]);
+    await user.keyboard('{Tab}');
+    expect(document.activeElement).toBe(rows[1].querySelectorAll('td')[2]);
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('button', { name: 'Open Beta' })).toBe(document.activeElement);
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(rows[1].querySelectorAll('td')[2]);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(rows[1]);
+    expect(rows[1].getAttribute('tabindex')).toBe('0');
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(rows[0]);
+  });
+
+  it('announces Arabic cell text to the status region without starting speech when guidance is inactive', async () => {
+    const activeSpy = vi.spyOn(speechGuidance, 'isSessionActive').mockReturnValue(false);
+    const announceSpy = vi.spyOn(speechGuidance, 'announce');
+    render(<table dir="rtl" aria-label="بيانات العملاء"><thead><tr><th scope="col">اسم العميل</th></tr></thead><tbody><tr><td>عميل أ</td></tr></tbody></table>);
+    const table = screen.getByRole('table', { name: 'بيانات العملاء' }) as HTMLTableElement;
+    const arabicMessages: TableNavigationMessages = {
+      ...messages,
+      rowMode: 'وضع التنقل بين الصفوف.',
+      rowModeInstructions: 'استخدم السهم لأعلى والسهم لأسفل للتنقل. Enter للاستكشاف وTab للخلايا وEscape للعودة.',
+      exploreMode: 'وضع استكشاف الصف.',
+      exitExploreMode: 'تمت العودة إلى الصف.',
+      cellValue: (column, value) => `${column}: ${value}`,
+    };
+    startTableRowNavigation(table, 'ar', arabicMessages);
+    expect(table.dir).toBe('rtl');
+    expect(screen.getByText(arabicMessages.rowModeInstructions)).not.toBeNull();
+    await userEvent.setup().keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('اسم العميل: عميل أ'));
+    expect(announceSpy).not.toHaveBeenCalled();
+    expect(activeSpy).toHaveBeenCalled();
+  });
+
+  it('uses centralized speech announcements only during an active guidance session', async () => {
+    vi.spyOn(speechGuidance, 'isSessionActive').mockReturnValue(true);
+    const announceSpy = vi.spyOn(speechGuidance, 'announce').mockReturnValue(true);
+    render(<TableFixture rows={['Record']} />);
+    startTableRowNavigation(screen.getByRole('table') as HTMLTableElement, 'en', messages);
+    await userEvent.setup().keyboard('{Enter}');
+    expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en');
+    expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en');
+  });
+
+  it('handles empty tables and keeps focus safe when the selected row is deleted or rows are inserted', async () => {
+    const { rerender } = render(<TableFixture rows={[]} />);
+    const table = screen.getByRole('table') as HTMLTableElement;
+    startTableRowNavigation(table, 'en', messages);
+    expect(screen.getByRole('status').textContent).toBe(messages.emptyTable);
+    stopTableRowNavigation();
+
+    rerender(<TableFixture rows={['Alpha', 'Beta']} />);
+    startTableRowNavigation(table, 'en', messages);
+    const selected = table.querySelector('tbody tr')!;
+    act(() => selected.remove());
+    await waitFor(() => expect(document.activeElement).toBe(table.querySelector('tbody tr')));
+    expect((document.activeElement as HTMLTableRowElement).textContent).toContain('Beta');
+
+    const dynamicRow = document.createElement('tr');
+    dynamicRow.innerHTML = '<td>Gamma</td><td>Active</td><td><a href="/gamma">Open Gamma</a></td>';
+    act(() => table.tBodies[0].append(dynamicRow));
+    await waitFor(() => expect(table.querySelectorAll('tbody tr')).toHaveLength(2));
+    await userEvent.setup().keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent).toContain('Gamma');
+  });
+
+  it('keeps arrow interaction native in row actions and restores temporary attributes on cleanup', async () => {
+    const user = userEvent.setup();
+    render(<TableFixture />);
+    const table = screen.getByRole('table', { name: 'Records' }) as HTMLTableElement;
+    const cleanup = startTableRowNavigation(table, 'en', messages);
+    const row = table.querySelector('tbody tr')!;
+    await user.keyboard('{Enter}');
+    const action = screen.getByRole('button', { name: 'Open Alpha' });
+    action.focus();
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    action.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(false);
+    cleanup();
+    expect(table.hasAttribute('aria-describedby')).toBe(false);
+    expect(row.hasAttribute('tabindex')).toBe(false);
+    expect(table.querySelector('td')?.hasAttribute('tabindex')).toBe(false);
+  });
+});

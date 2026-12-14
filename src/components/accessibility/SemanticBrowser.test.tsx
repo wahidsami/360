@@ -6,6 +6,7 @@ import { SemanticBrowser } from './SemanticBrowser';
 import i18n from '../../services/i18n';
 import { syncDocumentLocale } from '../../services/documentLocale';
 import { speechGuidance } from '../../accessibility/speechGuidance';
+import { stopTableRowNavigation } from '../../accessibility/tableNavigation';
 
 const SemanticBrowserHarness = () => {
   const [open, setOpen] = useState(false);
@@ -15,6 +16,20 @@ const SemanticBrowserHarness = () => {
       <button type="button" onClick={() => setOpen(true)}>Open page explorer</button>
       <main ref={rootRef} aria-label="Client workspace">
         <section data-semantic="card"><h2>Client overview</h2><p>Three active projects</p><button type="button">View projects</button></section>
+      </main>
+      <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} />
+    </div>
+  );
+};
+
+const TableSemanticHarness = () => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>Open page explorer</button>
+      <main ref={rootRef} aria-label="Client workspace">
+        <table aria-label="Client records"><thead><tr><th scope="col">Client</th><th scope="col">Status</th></tr></thead><tbody><tr><td>Acme</td><td>Active</td></tr><tr><td>Beta</td><td>Inactive</td></tr></tbody></table>
       </main>
       <SemanticBrowser open={open} pageRoot={rootRef.current} onClose={() => setOpen(false)} onReturnToNavigation={() => {}} />
     </div>
@@ -59,6 +74,21 @@ describe('SemanticBrowser', () => {
     });
 
     expect(await screen.findByText('Button: Archive client')).not.toBeNull();
+  });
+
+  it('enters shared row navigation from the discovered table', async () => {
+    const user = userEvent.setup();
+    render(<TableSemanticHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+    await user.click(screen.getByRole('button', { name: 'Explore Table Client records' }));
+    const rows = document.querySelectorAll<HTMLTableRowElement>('table[aria-label="Client records"] tbody tr');
+    expect(await screen.findByText('Row navigation mode. Use Up Arrow and Down Arrow to select rows. Press Enter to explore a row. In row exploration, use Tab and Shift plus Tab to visit each cell and its controls. Press Escape to return to the selected row.')).not.toBeNull();
+    expect(document.activeElement).toBe(rows[0]);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.activeElement).toBe(rows[1].cells[0]);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(rows[1]);
+    stopTableRowNavigation();
   });
 
   it('localizes browsing controls in Arabic and preserves RTL document direction', async () => {
