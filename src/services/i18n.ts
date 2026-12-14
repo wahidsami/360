@@ -2836,7 +2836,7 @@ export const resources = {
       ,"m08_delete_custom_field": "حذف الحقل المخصص: {{name}}"
       ,"m08_edit_custom_field_title": "تعديل حقل مخصص"
       ,"m08_add_custom_field_title": "إضافة حقل مخصص"
-      ,"m08_field_key_example": "المنطقة"
+      ,"m08_field_key_example": "region"
     }
   }
 };
