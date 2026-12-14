@@ -488,19 +488,42 @@ export class UsersService {
         return { success: true };
     }
 
-    async getDashboardPreferences(userId: string): Promise<{ widgets: { id: string; order: number; config?: Record<string, unknown> }[] }> {
+    async getDashboardPreferences(userId: string): Promise<{ widgets: { id: string; order: number; config?: Record<string, unknown> }[]; accessibility?: unknown }> {
         const user = await this.prisma.user.findUnique({
             where: { id: userId },
             select: { dashboardPreferences: true },
         });
-        const prefs = user?.dashboardPreferences as { widgets?: { id: string; order: number; config?: Record<string, unknown> }[] } | null;
-        return { widgets: prefs?.widgets ?? [] };
+        const prefs = user?.dashboardPreferences as Record<string, any> | null;
+        return { widgets: prefs?.widgets ?? [], ...(prefs?.accessibility ? { accessibility: prefs.accessibility } : {}) };
     }
 
-    async updateDashboardPreferences(userId: string, data: { widgets: { id: string; order: number; config?: Record<string, unknown> }[] }): Promise<{ widgets: { id: string; order: number; config?: Record<string, unknown> }[] }> {
+    async updateDashboardPreferences(userId: string, data: { widgets?: { id: string; order: number; config?: Record<string, unknown> }[]; accessibility?: Record<string, unknown> }): Promise<{ widgets: { id: string; order: number; config?: Record<string, unknown> }[]; accessibility?: unknown }> {
+        const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { dashboardPreferences: true },
+        });
+        const current = user?.dashboardPreferences as Record<string, any> | null;
+        const currentAccessibility = current?.accessibility && typeof current.accessibility === 'object' && !Array.isArray(current.accessibility)
+            ? current.accessibility
+            : {};
+        const nextAccessibility = data.accessibility
+            ? {
+                ...currentAccessibility,
+                ...data.accessibility,
+                ...(data.accessibility.announcements && typeof data.accessibility.announcements === 'object'
+                    ? { announcements: { ...(currentAccessibility.announcements || {}), ...data.accessibility.announcements } }
+                    : {}),
+            }
+            : currentAccessibility;
         await this.prisma.user.update({
             where: { id: userId },
-            data: { dashboardPreferences: data as any },
+            data: {
+                dashboardPreferences: {
+                    ...(current || {}),
+                    ...data,
+                    ...(data.accessibility ? { accessibility: nextAccessibility } : {}),
+                } as any,
+            },
         });
         return this.getDashboardPreferences(userId);
     }

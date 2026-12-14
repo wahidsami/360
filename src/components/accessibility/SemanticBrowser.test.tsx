@@ -6,6 +6,7 @@ import { SemanticBrowser } from './SemanticBrowser';
 import i18n from '../../services/i18n';
 import { syncDocumentLocale } from '../../services/documentLocale';
 import { speechGuidance } from '../../accessibility/speechGuidance';
+import { accessibilityPreferences, DEFAULT_ACCESSIBILITY_PREFERENCES } from '../../accessibility/accessibilityPreferences';
 import { observeTableNavigation, stopTableRowNavigation } from '../../accessibility/tableNavigation';
 
 const SemanticBrowserHarness = () => {
@@ -136,8 +137,9 @@ describe('SemanticBrowser', () => {
   });
 
   it('starts page and selected-item reading from the Phase 2 semantic results', async () => {
+    accessibilityPreferences.setPreferences({ ...DEFAULT_ACCESSIBILITY_PREFERENCES, spokenGuidanceEnabled: true }, true);
     const stateSpy = vi.spyOn(speechGuidance, 'getSnapshot').mockReturnValue({
-      supported: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1,
+      supported: true, enabled: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1,
     });
     const readSpy = vi.spyOn(speechGuidance, 'read').mockReturnValue(true);
     const user = userEvent.setup();
@@ -151,6 +153,7 @@ describe('SemanticBrowser', () => {
     } finally {
       readSpy.mockRestore();
       stateSpy.mockRestore();
+      accessibilityPreferences.reset();
     }
   });
 });

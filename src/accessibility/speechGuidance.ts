@@ -1,7 +1,25 @@
 export type SpeechPriority = 'normal' | 'important' | 'user';
+export type SpeechAnnouncementCategory = 'navigation' | 'tableExploration' | 'loadingProgress' | 'errorsWarnings' | 'completionExports';
+
+export interface SpeechAnnouncementPreferences {
+  navigation: boolean;
+  tableExploration: boolean;
+  loadingProgress: boolean;
+  errorsWarnings: boolean;
+  completionExports: boolean;
+}
+
+export const DEFAULT_SPEECH_ANNOUNCEMENTS: SpeechAnnouncementPreferences = {
+  navigation: true,
+  tableExploration: true,
+  loadingProgress: true,
+  errorsWarnings: true,
+  completionExports: true,
+};
 
 export interface SpeechGuidanceState {
   supported: boolean;
+  enabled: boolean;
   muted: boolean;
   sessionActive: boolean;
   speaking: boolean;
@@ -60,6 +78,8 @@ export class SpeechGuidanceService {
   private paused = false;
   private muted = false;
   private sessionActive = false;
+  private enabled = true;
+  private announcementPreferences: SpeechAnnouncementPreferences = { ...DEFAULT_SPEECH_ANNOUNCEMENTS };
   private generation = 0;
   private voiceWaiters = new Set<() => void>();
   private listeners = new Set<() => void>();
@@ -85,7 +105,19 @@ export class SpeechGuidanceService {
   };
 
   isSessionActive() {
-    return this.sessionActive && !this.muted;
+    return this.enabled && this.sessionActive && !this.muted;
+  }
+
+  configure(options: { enabled: boolean; announcements: SpeechAnnouncementPreferences }) {
+    this.announcementPreferences = { ...options.announcements };
+    if (this.enabled && !options.enabled) {
+      this.enabled = false;
+      this.sessionActive = false;
+      this.cancelCurrentAndQueue();
+      return;
+    }
+    this.enabled = options.enabled;
+    this.publish();
   }
 
   getAvailableVoices() {
@@ -95,7 +127,7 @@ export class SpeechGuidanceService {
 
   read(text: string, language: string) {
     const clean = text.trim();
-    if (!this.platform || !clean || this.muted) return false;
+    if (!this.platform || !this.enabled || !clean || this.muted) return false;
     this.sessionActive = true;
     this.cancelCurrentAndQueue();
     this.queue.unshift({ text: clean, language: normalizeSpeechLanguage(language), priority: 'user', type: 'reading' });
@@ -104,9 +136,15 @@ export class SpeechGuidanceService {
     return true;
   }
 
-  announce(text: string, language: string, priority: Exclude<SpeechPriority, 'user'> = 'normal', dedupeKey?: string) {
+  announce(
+    text: string,
+    language: string,
+    priority: Exclude<SpeechPriority, 'user'> = 'normal',
+    dedupeKey?: string,
+    category: SpeechAnnouncementCategory = 'navigation',
+  ) {
     const clean = text.trim();
-    if (!this.platform || !clean || !this.isSessionActive()) return false;
+    if (!this.platform || !clean || !this.isSessionActive() || !this.announcementPreferences[category]) return false;
     const key = `${normalizeSpeechLanguage(language)}:${dedupeKey || clean}`;
     const now = Date.now();
     const previous = this.recentAnnouncements.get(key);
@@ -142,7 +180,7 @@ export class SpeechGuidanceService {
     const shouldAnnounce = this.isSessionActive();
     this.cancelCurrentAndQueue();
     if (shouldAnnounce && pageHeading.trim()) {
-      this.announce(pageHeading.trim(), language, 'normal', `route:${pageHeading.trim()}`);
+      this.announce(pageHeading.trim(), language, 'normal', `route:${pageHeading.trim()}`, 'navigation');
     }
   }
 
@@ -289,6 +327,7 @@ export class SpeechGuidanceService {
   private createState(): SpeechGuidanceState {
     return {
       supported: Boolean(this.platform),
+      enabled: this.enabled,
       muted: this.muted,
       sessionActive: this.sessionActive,
       speaking: Boolean(this.activeRequest),
@@ -305,3 +344,4 @@ export class SpeechGuidanceService {
 }
 
 export const speechGuidance = new SpeechGuidanceService();
+speechGuidance.configure({ enabled: false, announcements: DEFAULT_SPEECH_ANNOUNCEMENTS });

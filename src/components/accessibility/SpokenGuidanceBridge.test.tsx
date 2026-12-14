@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'react-hot-toast';
 
 const speechMock = vi.hoisted(() => {
-  let snapshot = { supported: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1 };
+  let snapshot = { supported: true, enabled: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1 };
   const listeners = new Set<() => void>();
   return {
     announce: vi.fn(),
@@ -15,7 +15,7 @@ const speechMock = vi.hoisted(() => {
       listeners.forEach((listener) => listener());
     },
     reset: () => {
-      snapshot = { supported: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1 };
+      snapshot = { supported: true, enabled: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1 };
       listeners.clear();
     },
   };
@@ -43,6 +43,6 @@ describe('SpokenGuidanceBridge', () => {
     expect(speechMock.announce).not.toHaveBeenCalled();
 
     act(() => toast.success('PDF exported successfully', { id }));
-    await waitFor(() => expect(speechMock.announce).toHaveBeenCalledWith('PDF exported successfully', 'en', 'important', expect.any(String)));
+    await waitFor(() => expect(speechMock.announce).toHaveBeenCalledWith('PDF exported successfully', 'en', 'important', expect.any(String), 'completionExports'));
   });
 });

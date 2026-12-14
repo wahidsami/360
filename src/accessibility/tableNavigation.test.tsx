@@ -140,8 +140,8 @@ describe('shared native table row navigation', () => {
     render(<TableFixture rows={['Record']} />);
     startTableRowNavigation(screen.getByRole('table') as HTMLTableElement, 'en', messages);
     await userEvent.setup().keyboard('{Enter}');
-    expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en');
-    expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en');
+    expect(announceSpy).toHaveBeenCalledWith(expect.stringContaining('Row 1 of 1: Record'), 'en', 'normal', undefined, 'tableExploration');
+    expect(announceSpy).toHaveBeenCalledWith('Name: Record', 'en', 'normal', undefined, 'tableExploration');
   });
 
   it('handles empty tables and keeps focus safe when the selected row is deleted or rows are inserted', async () => {

@@ -20,6 +20,7 @@ vi.mock('../contexts/AuthContext', () => ({
 
 vi.mock('../services/api', () => ({
   api: {
+    me: { getDashboardPreferences: vi.fn().mockResolvedValue({ widgets: [] }), updateDashboardPreferences: vi.fn().mockResolvedValue({ widgets: [] }) },
     org: { get: vi.fn().mockResolvedValue({}) },
     notifications: { count: vi.fn().mockResolvedValue({ count: 0 }), list: vi.fn().mockResolvedValue([]) },
     search: vi.fn().mockResolvedValue([]),

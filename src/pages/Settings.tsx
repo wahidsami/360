@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shield, Bell, User, Building2, BarChart3, Key, Plus, Pencil, Trash2, List, Clock, Smartphone } from 'lucide-react';
 import { GlassCard, Button, Input, Label, Modal, CopyButton } from '../components/ui/UIComponents';
@@ -7,6 +7,8 @@ import { api } from '../services/api';
 import { Role } from '../types';
 import toast from 'react-hot-toast';
 import { useAppDialog } from '../contexts/DialogContext';
+import { accessibilityPreferences } from '../accessibility/accessibilityPreferences';
+import { saveAccessibilityPreferences } from '../accessibility/accessibilityPreferencePersistence';
 
 type SsoConfigItem = {
   id: string;
@@ -21,6 +23,35 @@ type SsoConfigItem = {
   createdAt: string;
   updatedAt: string;
 };
+
+interface PreferenceSwitchProps {
+  id: string;
+  label: string;
+  description?: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+const PreferenceSwitch: React.FC<PreferenceSwitchProps> = ({ id, label, description, checked, disabled, onChange }) => (
+  <div className="flex items-start justify-between gap-4">
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-sm font-medium text-slate-800 dark:text-slate-100">{label}</label>
+      {description && <p id={`${id}-description`} className="max-w-2xl text-xs text-slate-500 dark:text-slate-400">{description}</p>}
+    </div>
+    <input
+      id={id}
+      type="checkbox"
+      role="switch"
+      checked={checked}
+      aria-checked={checked}
+      aria-describedby={description ? `${id}-description` : undefined}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+      className="mt-1 h-5 w-5 shrink-0 accent-cyan-600 focus-visible:outline"
+    />
+  </div>
+);
 
 const Settings: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -141,6 +172,8 @@ const Settings: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('arena360_theme') as 'dark' | 'light') || 'dark');
   const [notifPrefs, setNotifPrefs] = useState<{ emailTasks: boolean; emailFindings: boolean; emailInvoices: boolean; inApp: boolean } | null>(null);
   const [savingNotif, setSavingNotif] = useState(false);
+  const accessibilitySnapshot = useSyncExternalStore(accessibilityPreferences.subscribe, accessibilityPreferences.getSnapshot, accessibilityPreferences.getSnapshot);
+  const [savingAccessibility, setSavingAccessibility] = useState(false);
   const [ssoConfigs, setSsoConfigs] = useState<SsoConfigItem[]>([]);
   const [ssoModalOpen, setSsoModalOpen] = useState(false);
   const [ssoEditing, setSsoEditing] = useState<SsoConfigItem | null>(null);
@@ -179,6 +212,24 @@ const Settings: React.FC = () => {
   const [twoFactorDisablePw, setTwoFactorDisablePw] = useState('');
   const [twoFactorLoading, setTwoFactorLoading] = useState(false);
   const [user2faEnabled, setUser2faEnabled] = useState<boolean | null>(null);
+
+  const saveAccessibilityPatch = async (patch: Partial<typeof accessibilitySnapshot.preferences>) => {
+    const current = accessibilityPreferences.getSnapshot().preferences;
+    const next = {
+      ...current,
+      ...patch,
+      announcements: { ...current.announcements, ...patch.announcements },
+    };
+    setSavingAccessibility(true);
+    try {
+      await saveAccessibilityPreferences(next);
+      toast.success(t('accessibility_saved'));
+    } catch {
+      toast.error(t('accessibility_save_failed'));
+    } finally {
+      setSavingAccessibility(false);
+    }
+  };
 
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -811,6 +862,72 @@ const Settings: React.FC = () => {
           </div>
         </GlassCard>
       )}
+
+      <GlassCard title={t('accessibility_section')}>
+        {!accessibilitySnapshot.loaded ? (
+          <p role="status" className="text-sm text-slate-500">{t('accessibility_preferences_loading')}</p>
+        ) : (
+          <div className="space-y-5">
+            <PreferenceSwitch
+              id="accessibility-assistant-enabled"
+              label={t('accessibility_assistant')}
+              description={t('accessibility_assistant_description')}
+              checked={accessibilitySnapshot.preferences.assistantEnabled}
+              disabled={savingAccessibility}
+              onChange={(checked) => void saveAccessibilityPatch({ assistantEnabled: checked })}
+            />
+            <PreferenceSwitch
+              id="accessibility-spoken-guidance-enabled"
+              label={t('accessibility_spoken_guidance')}
+              description={t('accessibility_spoken_guidance_description')}
+              checked={accessibilitySnapshot.preferences.spokenGuidanceEnabled}
+              disabled={savingAccessibility}
+              onChange={(checked) => void saveAccessibilityPatch({ spokenGuidanceEnabled: checked })}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Label htmlFor="accessibility-reading-detail">{t('accessibility_reading_detail')}</Label>
+              <select
+                id="accessibility-reading-detail"
+                value={accessibilitySnapshot.preferences.readingDetail}
+                disabled={savingAccessibility}
+                onChange={(event) => void saveAccessibilityPatch({ readingDetail: event.target.value as 'concise' | 'detailed' })}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="concise">{t('speech_concise_mode')}</option>
+                <option value="detailed">{t('speech_detailed_option')}</option>
+              </select>
+            </div>
+            <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+              <legend className="px-2 text-sm font-semibold text-slate-700 dark:text-slate-200">{t('accessibility_announcement_preferences')}</legend>
+              {([
+                ['navigation', 'accessibility_navigation_announcements'],
+                ['tableExploration', 'accessibility_table_announcements'],
+                ['loadingProgress', 'accessibility_loading_announcements'],
+                ['errorsWarnings', 'accessibility_error_announcements'],
+                ['completionExports', 'accessibility_completion_announcements'],
+              ] as const).map(([key, labelKey]) => (
+                <PreferenceSwitch
+                  key={key}
+                  id={`accessibility-announcement-${key}`}
+                  label={t(labelKey)}
+                  checked={accessibilitySnapshot.preferences.announcements[key]}
+                  disabled={savingAccessibility}
+                  onChange={(checked) => void saveAccessibilityPatch({ announcements: { [key]: checked } as Partial<typeof accessibilitySnapshot.preferences.announcements> })}
+                />
+              ))}
+            </fieldset>
+            <PreferenceSwitch
+              id="accessibility-push-to-talk-enabled"
+              label={t('accessibility_voice_commands')}
+              description={t('accessibility_voice_commands_description')}
+              checked={accessibilitySnapshot.preferences.pushToTalkEnabled}
+              disabled={savingAccessibility}
+              onChange={(checked) => void saveAccessibilityPatch({ pushToTalkEnabled: checked })}
+            />
+            {savingAccessibility && <p role="status" className="text-xs text-slate-500">{t('saving')}</p>}
+          </div>
+        )}
+      </GlassCard>
 
       <GlassCard title={copy.appearance}>
         <div className="space-y-2">

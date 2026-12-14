@@ -76,7 +76,7 @@ function createController(table: HTMLTableElement, initialLanguage: string, init
   const announce = (text: string) => {
     liveRegion.textContent = '';
     window.requestAnimationFrame(() => { if (liveRegion.isConnected) liveRegion.textContent = text; });
-    if (speechGuidance.isSessionActive()) speechGuidance.announce(text, language);
+    if (speechGuidance.isSessionActive()) speechGuidance.announce(text, language, 'normal', undefined, 'tableExploration');
   };
   const announceRow = (row: HTMLTableRowElement) => {
     const currentRows = availableRows(table);

@@ -4,6 +4,9 @@ import { Modal, Button } from '../ui/UIComponents';
 import { SemanticItem, discoverSemanticItems } from '../../accessibility/semanticDiscovery';
 import { speechGuidance } from '../../accessibility/speechGuidance';
 import { enterTableRowNavigation } from '../../accessibility/tableNavigation';
+import { accessibilityPreferences } from '../../accessibility/accessibilityPreferences';
+import { saveAccessibilityPreferences } from '../../accessibility/accessibilityPreferencePersistence';
+import toast from 'react-hot-toast';
 
 interface SemanticBrowserProps {
   open: boolean;
@@ -38,10 +41,11 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
   const { t, i18n } = useTranslation();
   const [scopeStack, setScopeStack] = useState<BrowsingScope[]>([]);
   const [items, setItems] = useState<SemanticItem[]>([]);
-  const [detailedReading, setDetailedReading] = useState(false);
   const scopeTitleRef = useRef<HTMLHeadingElement>(null);
   const focusCleanupRef = useRef<(() => void) | null>(null);
   const speechState = useSyncExternalStore(speechGuidance.subscribe, speechGuidance.getSnapshot, speechGuidance.getSnapshot);
+  const preferenceSnapshot = useSyncExternalStore(accessibilityPreferences.subscribe, accessibilityPreferences.getSnapshot, accessibilityPreferences.getSnapshot);
+  const detailedReading = preferenceSnapshot.preferences.readingDetail === 'detailed';
   const scope = scopeStack[scopeStack.length - 1];
   const currentRoot = scope?.element || pageRoot;
   const currentLabel = scope?.label || t('semantic_page_root');
@@ -101,7 +105,7 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
       return;
     }
     setScopeStack((previous) => [...previous, { element: item.element, label: item.label }]);
-    speechGuidance.announce(`${t('semantic_enter')} ${item.label}`, i18n.language, 'normal');
+    speechGuidance.announce(`${t('semantic_enter')} ${item.label}`, i18n.language, 'normal', undefined, 'navigation');
   };
 
   const readCurrentContext = () => {
@@ -126,18 +130,18 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
 
   const returnToPreviousContext = () => {
     const previous = scopeStack.length > 1 ? scopeStack[scopeStack.length - 2].label : t('semantic_page_root');
-    speechGuidance.announce(`${t('semantic_previous_context')}: ${previous}`, i18n.language, 'normal');
+    speechGuidance.announce(`${t('semantic_previous_context')}: ${previous}`, i18n.language, 'normal', undefined, 'navigation');
     setScopeStack((current) => current.slice(0, -1));
   };
 
   const returnToPageRoot = () => {
-    speechGuidance.announce(`${t('semantic_page_root')}`, i18n.language, 'normal');
+    speechGuidance.announce(`${t('semantic_page_root')}`, i18n.language, 'normal', undefined, 'navigation');
     setScopeStack([]);
   };
 
   const focusItem = (item: SemanticItem) => {
     if (!item.element.isConnected) return;
-    speechGuidance.announce(`${t('speech_focus_context')} ${item.label}`, i18n.language, 'normal');
+    speechGuidance.announce(`${t('speech_focus_context')} ${item.label}`, i18n.language, 'normal', undefined, 'navigation');
     onClose();
     window.requestAnimationFrame(() => {
       focusCleanupRef.current?.();
@@ -171,23 +175,33 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
       <div data-semantic-browser className="space-y-4">
         <p>{t('semantic_browser_description')}</p>
         <div role="group" aria-label={t('speech_controls')} className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" aria-pressed={speechState.sessionActive} onClick={readCurrentContext} disabled={!speechState.supported || speechState.muted}>
+          <Button type="button" size="sm" aria-pressed={speechState.sessionActive} onClick={readCurrentContext} disabled={!speechState.enabled || !speechState.supported || speechState.muted || !preferenceSnapshot.loaded}>
             {t('speech_start')}
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => speechGuidance.pause()} disabled={!speechState.supported || !speechState.speaking || speechState.paused}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => speechGuidance.pause()} disabled={!speechState.enabled || !speechState.supported || !speechState.speaking || speechState.paused}>
             {t('speech_pause')}
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => speechGuidance.resume()} disabled={!speechState.supported || !speechState.paused}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => speechGuidance.resume()} disabled={!speechState.enabled || !speechState.supported || !speechState.paused}>
             {t('speech_resume')}
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => speechGuidance.stop()} disabled={!speechState.supported || (!speechState.speaking && !speechState.queued && !speechState.sessionActive)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => speechGuidance.stop()} disabled={!speechState.enabled || !speechState.supported || (!speechState.speaking && !speechState.queued && !speechState.sessionActive)}>
             {t('speech_stop')}
           </Button>
-          <Button type="button" variant="outline" size="sm" aria-pressed={speechState.muted} disabled={!speechState.supported} onClick={() => speechGuidance.setMuted(!speechState.muted)}>
+          <Button type="button" variant="outline" size="sm" aria-pressed={speechState.muted} disabled={!speechState.enabled || !speechState.supported} onClick={() => speechGuidance.setMuted(!speechState.muted)}>
             {speechState.muted ? t('speech_unmute') : t('speech_mute')}
           </Button>
           <label className="inline-flex items-center gap-2 px-2 text-sm">
-            <input type="checkbox" checked={detailedReading} onChange={(event) => setDetailedReading(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={detailedReading}
+              disabled={!preferenceSnapshot.loaded}
+              onChange={(event) => {
+                void saveAccessibilityPreferences({
+                  ...preferenceSnapshot.preferences,
+                  readingDetail: event.target.checked ? 'detailed' : 'concise',
+                }).catch(() => toast.error(t('accessibility_save_failed')));
+              }}
+            />
             {t('speech_detailed_mode')}
           </label>
         </div>
@@ -228,7 +242,7 @@ export const SemanticBrowser: React.FC<SemanticBrowserProps> = ({
                     <Button type="button" variant="ghost" size="sm" aria-label={`${t('semantic_focus_on_page')} ${t(`semantic_kind_${item.kind}`)} ${item.label}`} onClick={() => focusItem(item)}>
                       {t('semantic_focus_on_page')}
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" disabled={!speechState.supported || speechState.muted} aria-label={`${t('speech_read_selected')} ${t(`semantic_kind_${item.kind}`)} ${item.label}`} onClick={() => readItem(item)}>
+          <Button type="button" variant="ghost" size="sm" disabled={!speechState.enabled || !speechState.supported || speechState.muted} aria-label={`${t('speech_read_selected')} ${t(`semantic_kind_${item.kind}`)} ${item.label}`} onClick={() => readItem(item)}>
                       {t('speech_read_selected')}
                     </Button>
                   </div>

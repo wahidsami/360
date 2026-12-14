@@ -33,6 +33,7 @@ describe('UsersService', () => {
   };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
@@ -46,5 +47,31 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('merges accessibility preference updates without replacing dashboard preferences', async () => {
+    const existing = {
+      widgets: [{ id: 'projects', order: 2 }],
+      accessibility: { spokenGuidanceEnabled: false, announcements: { navigation: false, completionExports: true } },
+      unrelatedPreference: 'preserved',
+    };
+    const updated = {
+      ...existing,
+      accessibility: { spokenGuidanceEnabled: true, announcements: { navigation: false, completionExports: false } },
+    };
+    prismaMock.user.findUnique
+      .mockResolvedValueOnce({ dashboardPreferences: existing })
+      .mockResolvedValueOnce({ dashboardPreferences: updated });
+    prismaMock.user.update.mockResolvedValue({});
+
+    const result = await service.updateDashboardPreferences('user-1', {
+      accessibility: { spokenGuidanceEnabled: true, announcements: { completionExports: false } },
+    });
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'user-1' },
+      data: { dashboardPreferences: updated },
+    }));
+    expect(result).toEqual({ widgets: existing.widgets, accessibility: updated.accessibility });
   });
 });

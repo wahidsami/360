@@ -30,7 +30,12 @@ export const SpokenGuidanceBridge: React.FC<SpokenGuidanceBridgeProps> = ({ lang
       announced.current.set(toast.id, message);
       if (!toast.visible || toast.dismissed || !state.sessionActive || state.muted) continue;
       const priority = toast.type === 'error' || toast.type === 'success' ? 'important' : 'normal';
-      speechGuidance.announce(message, language, priority, `toast:${toast.id}:${message}`);
+      const category = toast.type === 'error'
+        ? 'errorsWarnings'
+        : toast.type === 'loading'
+          ? 'loadingProgress'
+          : 'completionExports';
+      speechGuidance.announce(message, language, priority, `toast:${toast.id}:${message}`, category);
     }
     for (const id of announced.current.keys()) {
       if (!currentIds.has(id)) announced.current.delete(id);

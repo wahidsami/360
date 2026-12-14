@@ -12,16 +12,16 @@ describe('observeLiveRegions', () => {
     status.setAttribute('role', 'status');
     status.textContent = 'Loading report';
     document.body.append(status);
-    await waitFor(() => expect(announce).toHaveBeenCalledWith('Loading report', 'normal'));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Loading report', 'normal', 'loadingProgress'));
 
     status.textContent = 'Report export completed';
-    await waitFor(() => expect(announce).toHaveBeenCalledWith('Report export completed', 'important'));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Report export completed', 'important', 'completionExports'));
 
     const alert = document.createElement('div');
     alert.setAttribute('role', 'alert');
     alert.textContent = 'Export failed';
     document.body.append(alert);
-    await waitFor(() => expect(announce).toHaveBeenCalledWith('Export failed', 'important'));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('Export failed', 'important', 'errorsWarnings'));
     stop();
   });
 

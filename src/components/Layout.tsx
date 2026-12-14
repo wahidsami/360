@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
@@ -15,9 +15,12 @@ import { OnboardingWizard } from './OnboardingWizard';
 import { ChangelogModal } from './ChangelogModal';
 import { SemanticBrowser } from './accessibility/SemanticBrowser';
 import { SpokenGuidanceBridge } from './accessibility/SpokenGuidanceBridge';
+import { GlobalSpeechControls } from './accessibility/GlobalSpeechControls';
 import { api } from '../services/api';
 import { speechGuidance } from '../accessibility/speechGuidance';
 import { observeTableNavigation, TableNavigationMessages, TableNavigationRegistration } from '../accessibility/tableNavigation';
+import { accessibilityPreferences } from '../accessibility/accessibilityPreferences';
+import { markAccessibilityPreferencesPersisted } from '../accessibility/accessibilityPreferencePersistence';
 
 const API_WS_URL = import.meta.env.VITE_API_URL || '';
 
@@ -87,9 +90,34 @@ export const Layout: React.FC = () => {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const tableNavigationRef = useRef<TableNavigationRegistration | null>(null);
+  const accessibilitySnapshot = useSyncExternalStore(accessibilityPreferences.subscribe, accessibilityPreferences.getSnapshot, accessibilityPreferences.getSnapshot);
+  const assistantEnabled = accessibilitySnapshot.preferences.assistantEnabled;
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarCloseButtonRef = useRef<HTMLButtonElement>(null);
   const focusNavigationOnOpenRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    accessibilityPreferences.reset();
+    if (!user?.id) {
+      markAccessibilityPreferencesPersisted(null);
+      return () => { active = false; };
+    }
+    api.me.getDashboardPreferences().then((preferences) => {
+      if (!active) return;
+      accessibilityPreferences.hydrate(preferences?.accessibility);
+      markAccessibilityPreferencesPersisted(preferences?.accessibility);
+    }).catch(() => {
+      if (!active) return;
+      accessibilityPreferences.hydrate(null);
+      markAccessibilityPreferencesPersisted(null);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!assistantEnabled) setSemanticBrowserOpen(false);
+  }, [assistantEnabled]);
 
   const tableNavigationMessages: TableNavigationMessages = {
     rowMode: t('table_row_mode'),
@@ -479,6 +507,7 @@ export const Layout: React.FC = () => {
             {/* <button type="button" onClick={() => openAI()} className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all group" title={t('ai_assistant')}>
               <Sparkles className="w-5 h-5 group-hover:scale-110 transition-transform" />
             </button> */}
+            <GlobalSpeechControls getPageRoot={() => mainRef.current} />
             <button type="button" onClick={toggleLang} aria-label={t('switch_language')} className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all">
               <span className="font-bold text-xs flex items-center gap-2">
                 <Globe className="w-4 h-4" />
@@ -511,13 +540,15 @@ export const Layout: React.FC = () => {
 
         <main id="main-content" ref={mainRef} inert={!isDesktop && isSidebarOpen ? '' as any : undefined} tabIndex={-1} aria-label={t('main_content')} className="flex-1 w-full min-w-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
           <div className="w-full px-6 py-6 space-y-8 animate-in fade-in duration-500">
-            <button
-              type="button"
-              onClick={() => setSemanticBrowserOpen(true)}
-              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-cyan-700 focus:px-4 focus:py-3 focus:font-bold focus:text-white focus:shadow-lg rtl:focus:left-auto rtl:focus:right-4"
-            >
-              {t('semantic_browse')}
-            </button>
+            {assistantEnabled && (
+              <button
+                type="button"
+                onClick={() => setSemanticBrowserOpen(true)}
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-cyan-700 focus:px-4 focus:py-3 focus:font-bold focus:text-white focus:shadow-lg rtl:focus:left-auto rtl:focus:right-4"
+              >
+                {t('semantic_browse')}
+              </button>
+            )}
             <button
               type="button"
               onClick={returnToNavigation}
@@ -538,7 +569,7 @@ export const Layout: React.FC = () => {
       />
       <SemanticBrowser
         key={location.pathname}
-        open={semanticBrowserOpen}
+        open={assistantEnabled && semanticBrowserOpen}
         pageRoot={mainRef.current}
         onClose={() => setSemanticBrowserOpen(false)}
         onReturnToNavigation={returnToNavigation}

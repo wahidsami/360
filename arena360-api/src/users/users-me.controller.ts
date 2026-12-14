@@ -18,7 +18,7 @@ export class UsersMeController {
   }
 
   @Patch('dashboard-preferences')
-  updateDashboardPreferences(@Request() req: any, @Body() body: { widgets: { id: string; order: number; config?: Record<string, unknown> }[] }) {
+  updateDashboardPreferences(@Request() req: any, @Body() body: { widgets?: { id: string; order: number; config?: Record<string, unknown> }[]; accessibility?: Record<string, unknown> }) {
     return this.usersService.updateDashboardPreferences(req.user?.id ?? req.user?.sub, body);
   }
 

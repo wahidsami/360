@@ -158,4 +158,28 @@ describe('speech guidance service', () => {
     expect(service.announce('Status', 'en', 'important')).toBe(false);
     expect(service.getSnapshot().queued).toBe(0);
   });
+
+  it('honors individual announcement categories and disables all speech immediately', async () => {
+    const synthesis = new FakeSynthesis();
+    synthesis.voices = [voice('en-US')];
+    const service = makeService(synthesis);
+    service.configure({
+      enabled: true,
+      announcements: { navigation: true, tableExploration: false, loadingProgress: true, errorsWarnings: true, completionExports: true },
+    });
+    service.read('User started reading', 'en');
+    await vi.waitFor(() => expect(synthesis.spoken).toHaveLength(1));
+    expect(service.announce('Table row', 'en', 'normal', undefined, 'tableExploration')).toBe(false);
+    expect(service.announce('Loading', 'en', 'normal', undefined, 'loadingProgress')).toBe(true);
+
+    service.configure({
+      enabled: false,
+      announcements: { navigation: true, tableExploration: false, loadingProgress: true, errorsWarnings: true, completionExports: true },
+    });
+
+    expect(synthesis.cancelCount).toBeGreaterThan(0);
+    expect(service.getSnapshot()).toMatchObject({ enabled: false, speaking: false, queued: 0, sessionActive: false });
+    expect(service.read('No automatic or manual speech while off', 'en')).toBe(false);
+    service.dispose();
+  });
 });

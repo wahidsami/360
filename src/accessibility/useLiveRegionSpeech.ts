@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { speechGuidance } from './speechGuidance';
+import { SpeechAnnouncementCategory, speechGuidance } from './speechGuidance';
 
 export type LiveRegionPriority = 'normal' | 'important';
-type AnnounceLiveMessage = (message: string, priority: LiveRegionPriority) => void;
+type AnnounceLiveMessage = (message: string, priority: LiveRegionPriority, category: SpeechAnnouncementCategory) => void;
 
 function messagePriority(element: HTMLElement, message: string): LiveRegionPriority {
   const live = element.getAttribute('aria-live');
@@ -10,6 +10,13 @@ function messagePriority(element: HTMLElement, message: string): LiveRegionPrior
   return /(error|failed|complete|completed|success|saved|exported|created|updated|deleted|خطأ|فشل|اكتمل|نجاح|تم الحفظ|تم التصدير|تم إنشاء|تم تحديث|تم حذف)/i.test(message)
     ? 'important'
     : 'normal';
+}
+
+function messageCategory(element: HTMLElement, message: string): SpeechAnnouncementCategory {
+  if (element.getAttribute('role') === 'alert' || element.getAttribute('aria-live') === 'assertive'
+    || /(error|failed|warning|خطأ|فشل|تحذير)/i.test(message)) return 'errorsWarnings';
+  if (/(complete|completed|success|saved|exported|created|updated|deleted|اكتمل|نجاح|تم الحفظ|تم التصدير|تم إنشاء|تم تحديث|تم حذف)/i.test(message)) return 'completionExports';
+  return 'loadingProgress';
 }
 
 function liveRegionFor(node: Node): HTMLElement | null {
@@ -30,7 +37,7 @@ export function observeLiveRegions(root: HTMLElement, onMessage: AnnounceLiveMes
       const message = (region.innerText || region.textContent || '').replace(/\s+/g, ' ').trim();
       if (!message || previousMessages.get(region) === message) continue;
       previousMessages.set(region, message);
-      onMessage(message, messagePriority(region, message));
+      onMessage(message, messagePriority(region, message), messageCategory(region, message));
     }
   };
 
@@ -62,6 +69,6 @@ export function useLiveRegionSpeech(language: string) {
 
   useEffect(() => {
     if (!state.sessionActive || state.muted || typeof document === 'undefined') return;
-    return observeLiveRegions(document.body, (message, priority) => speechGuidance.announce(message, language, priority));
+    return observeLiveRegions(document.body, (message, priority, category) => speechGuidance.announce(message, language, priority, undefined, category));
   }, [language, state.sessionActive, state.muted]);
 }
