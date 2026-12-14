@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Eye, Edit, Archive, RotateCcw, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Search, Edit, Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { Client, Permission, Project } from '../types';
 import { api } from '../services/api';
 import { GlassCard, Button, Badge, Input, Select } from '../components/ui/UIComponents';
@@ -114,7 +115,7 @@ export const ClientList: React.FC = () => {
           <p className="text-slate-400">{t('clients_subtitle')}</p>
         </div>
         <PermissionGate permission={Permission.MANAGE_CLIENTS}>
-          <Button onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
+          <Button type="button" onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
             <Plus className="w-4 h-4 mr-2" /> {t('add_client')}
           </Button>
         </PermissionGate>
@@ -126,6 +127,7 @@ export const ClientList: React.FC = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 w-5 h-5 text-slate-500 rtl:right-3 rtl:left-auto" />
             <Input
+              aria-label={t('search_clients')}
               placeholder={t('search')}
               className="pl-10 rtl:pr-10"
               value={searchTerm}
@@ -134,7 +136,7 @@ export const ClientList: React.FC = () => {
           </div>
           <div className="flex gap-4">
             <div className="w-40">
-              <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <Select aria-label={t('filter_by_status')} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">{t('all_statuses')}</option>
                 <option value="active">{t('active')}</option>
                 <option value="inactive">{t('inactive')}</option>
@@ -142,7 +144,7 @@ export const ClientList: React.FC = () => {
               </Select>
             </div>
             <div className="w-40">
-              <Select value={industryFilter} onChange={(e) => setIndustryFilter(e.target.value)}>
+              <Select aria-label={t('filter_by_industry')} value={industryFilter} onChange={(e) => setIndustryFilter(e.target.value)}>
                 <option value="all">{t('all_industries')}</option>
                 {industries.map(i => <option key={i} value={i}>{i}</option>)}
               </Select>
@@ -154,23 +156,24 @@ export const ClientList: React.FC = () => {
       <GlassCard className="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
+            <caption className="sr-only">{t('clients')}</caption>
             <thead>
               <tr className="border-b border-slate-700/50 text-slate-400 text-sm">
-                <th className="p-6 font-medium">{t('client_name')}</th>
-                <th className="p-6 font-medium">{t('status')}</th>
-                <th className="p-6 font-medium">{t('active_projects')}</th>
-                <th className="p-6 font-medium">{t('last_activity')}</th>
-                <th className="p-6 font-medium text-right">{t('actions')}</th>
+                <th scope="col" className="p-6 font-medium">{t('client_name')}</th>
+                <th scope="col" className="p-6 font-medium">{t('status')}</th>
+                <th scope="col" className="p-6 font-medium">{t('active_projects')}</th>
+                <th scope="col" className="p-6 font-medium">{t('last_activity')}</th>
+                <th scope="col" className="p-6 font-medium text-right">{t('actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {loading ? (
-                <tr><td colSpan={5} className="p-8 text-center text-slate-500">{t('scanning_database')}</td></tr>
+                <tr><td colSpan={5} role="status" aria-live="polite" className="p-8 text-center text-slate-500">{t('scanning_database')}</td></tr>
               ) : filteredClients.length === 0 ? (
-                <tr><td colSpan={5} className="p-8 text-center text-slate-500">{t('no_entities_found')}</td></tr>
+                <tr><td colSpan={5} role="status" className="p-8 text-center text-slate-500">{t('no_entities_found')}</td></tr>
               ) : (
                 filteredClients.map((client) => (
-                  <tr key={client.id} className="hover:bg-slate-800/30 transition-colors group cursor-pointer" onClick={() => navigate(`/app/clients/${client.id}`)}>
+                  <tr key={client.id} className="hover:bg-slate-800/30 transition-colors group">
                     <td className="p-6">
                       <div className="flex items-center gap-3">
                         {client.logoUrl ? (
@@ -191,7 +194,7 @@ export const ClientList: React.FC = () => {
                           </div>
                         )}
                         <div>
-                          <p className="text-slate-200 font-medium">{client.name}</p>
+                          <Link to={`/app/clients/${client.id}`} className="text-slate-200 font-medium underline-offset-4 hover:underline focus-visible:underline">{client.name}</Link>
                           <p className="text-xs text-slate-500">{client.industry}</p>
                         </div>
                       </div>
@@ -216,24 +219,21 @@ export const ClientList: React.FC = () => {
                       {new Date(client.lastActivity).toLocaleDateString()}
                     </td>
                     <td className="p-6">
-                      <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="sm" onClick={() => navigate(`/app/clients/${client.id}`)}>
-                          <Eye className="w-4 h-4 text-slate-400 hover:text-cyan-400" />
-                        </Button>
+                      <div className="flex justify-end gap-2">
                         <PermissionGate permission={Permission.MANAGE_CLIENTS}>
-                          <Button variant="ghost" size="sm" onClick={() => navigate(`/app/clients/${client.id}/edit`)}>
+                          <Button type="button" variant="ghost" size="sm" aria-label={`${t('edit_client')}: ${client.name}`} onClick={() => navigate(`/app/clients/${client.id}/edit`)}>
                             <Edit className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-warning))]" />
                           </Button>
                           {client.status === 'archived' ? (
-                            <Button variant="ghost" size="sm" onClick={(e) => handleRestore(client.id, e)} title={t('restore_client')}>
+                            <Button type="button" variant="ghost" size="sm" aria-label={`${t('restore_client')}: ${client.name}`} onClick={(e) => handleRestore(client.id, e)}>
                               <RotateCcw className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-success))]" />
                             </Button>
                           ) : (
-                            <Button variant="ghost" size="sm" onClick={(e) => handleArchive(client.id, e)} title={t('archive')}>
+                            <Button type="button" variant="ghost" size="sm" aria-label={`${t('archive')}: ${client.name}`} onClick={(e) => handleArchive(client.id, e)}>
                               <Archive className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-warning))]" />
                             </Button>
                           )}
-                          <Button variant="ghost" size="sm" onClick={(e) => handleDelete(client.id, e)}>
+                          <Button type="button" variant="ghost" size="sm" aria-label={`${t('delete')}: ${client.name}`} onClick={(e) => handleDelete(client.id, e)}>
                             <Trash2 className="w-4 h-4 text-slate-400 hover:text-red-400" />
                           </Button>
                         </PermissionGate>

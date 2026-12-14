@@ -5,6 +5,23 @@ const resources = {
   en: {
     translation: {
       "dashboard": "Dashboard",
+      "skip_to_main": "Skip to main content",
+      "search_content": "Search projects, tasks, clients, and findings",
+      "close_search": "Close search",
+      "back_to_project": "Back to project",
+      "search_clients": "Search clients",
+      "search_projects": "Search projects",
+      "filter_by_status": "Filter by status",
+      "filter_by_industry": "Filter by industry",
+      "workspace_sidebar": "Workspace sidebar",
+      "primary_navigation": "Primary navigation",
+      "application_header": "Application header",
+      "main_content": "Main content",
+      "open_navigation": "Open navigation",
+      "collapse_sidebar": "Collapse sidebar",
+      "expand_sidebar": "Expand sidebar",
+      "switch_language": "Switch language",
+      "user_account": "User account",
       "clients": "Clients",
       "projects": "Projects",
       "reports": "Reports",
@@ -774,6 +791,23 @@ const resources = {
   ar: {
     translation: {
       "dashboard": "لوحة التحكم",
+      "skip_to_main": "تجاوز إلى المحتوى الرئيسي",
+      "search_content": "البحث في المشاريع والمهام والعملاء والنتائج",
+      "close_search": "إغلاق البحث",
+      "back_to_project": "العودة إلى المشروع",
+      "search_clients": "البحث عن العملاء",
+      "search_projects": "البحث عن المشاريع",
+      "filter_by_status": "التصفية حسب الحالة",
+      "filter_by_industry": "التصفية حسب المجال",
+      "workspace_sidebar": "الشريط الجانبي لمساحة العمل",
+      "primary_navigation": "التنقل الرئيسي",
+      "application_header": "رأس التطبيق",
+      "main_content": "المحتوى الرئيسي",
+      "open_navigation": "فتح قائمة التنقل",
+      "collapse_sidebar": "طي الشريط الجانبي",
+      "expand_sidebar": "توسيع الشريط الجانبي",
+      "switch_language": "تغيير اللغة",
+      "user_account": "حساب المستخدم",
       "clients": "العملاء",
       "projects": "المشاريع",
       "reports": "التقارير",
@@ -1548,7 +1582,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: "en",
+    lng: typeof window !== 'undefined' ? window.localStorage.getItem('arena360_language') || 'en' : 'en',
     debug: false,
     interpolation: {
       escapeValue: false

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import {
   LayoutDashboard, Users, Briefcase, FileText, ShieldCheck,
@@ -55,7 +55,7 @@ const SidebarItem = ({ to, icon: Icon, label, onClick, isCollapsed }: any) => (
     {({ isActive }) => (
       <>
         <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 group-hover:rotate-3 ${isActive ? 'text-cyan-500' : ''}`} />
-        {!isCollapsed && <span className="font-bold text-sm truncate">{label}</span>}
+        <span className={isCollapsed ? 'sr-only' : 'font-bold text-sm truncate'}>{label}</span>
         {!isCollapsed && <ChevronRight className="w-4 h-4 shrink-0 -mr-1 ml-auto opacity-0 group-hover:opacity-100 transition-opacity rtl:rotate-180" />}
       </>
     )}
@@ -75,13 +75,73 @@ export const Layout: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarCloseButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [orgBranding, setOrgBranding] = useState<{ logo?: string | null; primaryColor?: string | null; accentColor?: string | null } | null>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const heading = mainRef.current?.querySelector<HTMLElement>('h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      } else {
+        mainRef.current?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (isSidebarOpen) sidebarCloseButtonRef.current?.focus();
+  }, [isSidebarOpen]);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setSidebarOpen(false);
+      window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+    };
+    const containTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || isDesktop) return;
+      const sidebar = document.getElementById('workspace-sidebar');
+      const items = Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') || [])
+        .filter((item) => item.getClientRects().length > 0);
+      if (!items.length) return;
+      if (event.shiftKey && document.activeElement === items[0]) {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+        event.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('keydown', containTab);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('keydown', containTab);
+    };
+  }, [isSidebarOpen, isDesktop]);
 
   useEffect(() => {
     if (!user) return;
@@ -152,22 +212,9 @@ export const Layout: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-
   const toggleLang = () => {
     const newLang = i18n.language === 'en' ? 'ar' : 'en';
-    i18n.changeLanguage(newLang);
-    document.dir = newLang === 'ar' ? 'rtl' : 'ltr';
+    void i18n.changeLanguage(newLang);
   };
 
   const handleLogout = () => {
@@ -204,6 +251,18 @@ export const Layout: React.FC = () => {
 
   return (
     <div className={`flex h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 overflow-hidden font-sans selection:bg-cyan-500/30 transition-colors duration-500 ${i18n.language === 'ar' ? 'font-brand-ar' : 'font-brand-en'}`}>
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+          mainRef.current?.scrollIntoView?.({ block: 'start' });
+        }}
+        inert={!isDesktop && isSidebarOpen ? true : undefined}
+        className="fixed left-4 top-4 z-[200] -translate-y-24 rounded-lg bg-cyan-700 px-4 py-3 font-bold text-white shadow-lg focus:translate-y-0 rtl:left-auto rtl:right-4"
+      >
+        {t('skip_to_main')}
+      </a>
       {/* Background Ambience - Modified for light theme */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-cyan-500/5 dark:bg-cyan-900/10 rounded-full blur-[100px] animate-pulse-subtle" />
@@ -212,19 +271,23 @@ export const Layout: React.FC = () => {
 
       {/* Mobile Sidebar Overlay */}
       {isSidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden" onClick={() => { setSidebarOpen(false); window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus()); }} aria-hidden="true" />
       )}
 
       {/* Sidebar */}
-      <aside className={`
-        fixed lg:static inset-y-0 left-0 z-50 ${isCollapsed ? 'w-20' : 'w-72'} 
+      <aside id="workspace-sidebar" aria-label={t('workspace_sidebar')} role={!isDesktop && isSidebarOpen ? 'dialog' : undefined} aria-modal={!isDesktop && isSidebarOpen ? true : undefined} inert={!isDesktop && !isSidebarOpen ? true : undefined} className={`
+        fixed lg:static inset-y-0 start-0 z-50 ${isCollapsed ? 'w-20' : 'w-72'}
         bg-white dark:bg-slate-900 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800
         transform transition-all duration-300 lg:transform-none flex flex-col shadow-xl lg:shadow-none
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 rtl:translate-x-full rtl:lg:translate-x-0'}
       `}>
         {/* Desktop Collapse Toggle */}
         <button
+          type="button"
           onClick={() => setIsCollapsed(!isCollapsed)}
+          aria-label={isCollapsed ? t('expand_sidebar') : t('collapse_sidebar')}
+          aria-expanded={!isCollapsed}
+          aria-controls="primary-navigation"
           className="hidden lg:flex absolute -right-3 top-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full w-6 h-6 items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white z-50 transition-all shadow-sm"
         >
           <ChevronRight className={`w-4 h-4 transition-transform duration-300 ${isCollapsed ? '' : 'rotate-180'}`} />
@@ -254,12 +317,12 @@ export const Layout: React.FC = () => {
           {isCollapsed && (
             <div className="h-10 w-10 bg-gradient-to-br from-cyan-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg shadow-cyan-500/20">360</div>
           )}
-          <button onClick={() => setSidebarOpen(false)} className={`ml-auto lg:hidden text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors ${isCollapsed ? 'hidden' : ''}`}>
-            <X />
+          <button ref={sidebarCloseButtonRef} type="button" onClick={() => { setSidebarOpen(false); window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus()); }} aria-label={t('close')} className="ml-auto lg:hidden text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors">
+            <X aria-hidden="true" />
           </button>
         </div>
 
-        <nav className={`flex-1 ${isCollapsed ? 'p-2' : 'p-4'} space-y-2 overflow-y-auto`}>
+        <nav id="primary-navigation" aria-label={t('primary_navigation')} className={`flex-1 ${isCollapsed ? 'p-2' : 'p-4'} space-y-2 overflow-y-auto`}>
           {primaryMenuItems.map((item) => (
             <SidebarItem key={item.to} {...item} onClick={() => setSidebarOpen(false)} isCollapsed={isCollapsed} />
           ))}
@@ -307,15 +370,15 @@ export const Layout: React.FC = () => {
                   <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user?.name}</p>
                   <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 truncate uppercase tracking-wider">{user?.role.replace(/_/g, ' ')}</p>
                 </div>
-                <button onClick={handleLogout} className="text-slate-400 hover:text-rose-500 transition-colors p-1" title={t('logout')}>
-                  <LogOut className="w-5 h-5" />
+                <button type="button" onClick={handleLogout} className="text-slate-400 hover:text-rose-500 transition-colors p-1" aria-label={t('logout')}>
+                  <LogOut aria-hidden="true" className="w-5 h-5" />
                 </button>
               </>
             )}
           </div>
           {isCollapsed && (
-            <button onClick={handleLogout} className="absolute bottom-6 right-1 bg-white dark:bg-slate-800 border border-[#E4E9F2] dark:border-slate-700 rounded-full w-6 h-6 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-colors shadow-sm" title={t('logout')}>
-              <LogOut className="w-3 h-3" />
+            <button type="button" onClick={handleLogout} className="absolute bottom-6 right-1 bg-white dark:bg-slate-800 border border-[#E4E9F2] dark:border-slate-700 rounded-full w-6 h-6 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-colors shadow-sm" aria-label={t('logout')}>
+              <LogOut aria-hidden="true" className="w-3 h-3" />
             </button>
           )}
         </div>
@@ -323,20 +386,19 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
-        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 backdrop-blur-md flex items-center justify-between px-6 shadow-sm">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-slate-400 mr-4">
-            <Menu />
+        <header inert={!isDesktop && isSidebarOpen ? true : undefined} aria-label={t('application_header')} className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 backdrop-blur-md flex items-center justify-between px-6 shadow-sm">
+          <button ref={mobileMenuButtonRef} type="button" onClick={() => setSidebarOpen(true)} aria-label={t('open_navigation')} aria-expanded={isSidebarOpen} aria-controls="primary-navigation" className="lg:hidden text-slate-400 mr-4">
+            <Menu aria-hidden="true" />
           </button>
 
           <div className="flex items-center gap-4 flex-1 max-w-xl">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="relative w-full max-w-md hidden md:flex items-center gap-2 bg-slate-100 dark:bg-slate-950/50 border border-[#E4E9F2] dark:border-slate-700 rounded-full py-2 pl-4 pr-4 text-sm text-slate-500 dark:text-slate-400 hover:border-cyan-500/50 transition-all group"
+              className="relative flex w-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#E4E9F2] bg-slate-100 py-2 text-sm text-slate-500 transition-all hover:border-cyan-500/50 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-400 md:w-full md:max-w-md md:justify-start md:pl-4 md:pr-4"
             >
-              <Search className="w-4 h-4 shrink-0 rtl:order-2 group-hover:text-cyan-500 transition-colors" />
-              <span className="font-medium">{t('search')}</span>
-              <kbd className="ml-auto hidden sm:inline px-2 py-0.5 text-[10px] font-bold bg-white dark:bg-slate-800 border border-[#E4E9F2] dark:border-slate-700 rounded shadow-sm">Ctrl+K</kbd>
+              <Search aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="sr-only md:not-sr-only font-medium">{t('search')}</span>
             </button>
           </div>
           <SearchResults open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -351,7 +413,7 @@ export const Layout: React.FC = () => {
             {/* <button type="button" onClick={() => openAI()} className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all group" title={t('ai_assistant')}>
               <Sparkles className="w-5 h-5 group-hover:scale-110 transition-transform" />
             </button> */}
-            <button onClick={toggleLang} className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all">
+            <button type="button" onClick={toggleLang} aria-label={t('switch_language')} className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all">
               <span className="font-bold text-xs flex items-center gap-2">
                 <Globe className="w-4 h-4" />
                 {i18n.language.toUpperCase()}
@@ -361,7 +423,7 @@ export const Layout: React.FC = () => {
               type="button"
               onClick={() => setNotificationDrawerOpen(true)}
               className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all relative"
-              title={t('notifications')}
+              aria-label={`${t('notifications')}${notificationUnreadCount > 0 ? `, ${notificationUnreadCount}` : ''}`}
             >
               <Bell className="w-5 h-5" />
               {notificationUnreadCount > 0 && (
@@ -374,14 +436,14 @@ export const Layout: React.FC = () => {
               type="button"
               onClick={() => setChangelogOpen(true)}
               className="p-2 text-slate-400 dark:text-slate-500 hover:text-cyan-500 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-slate-800 rounded-full transition-all"
-              title={t('changelog')}
+              aria-label={t('changelog')}
             >
               <History className="w-5 h-5" />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full min-w-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+        <main id="main-content" ref={mainRef} inert={!isDesktop && isSidebarOpen ? true : undefined} tabIndex={-1} aria-label={t('main_content')} className="flex-1 w-full min-w-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
           <div className="w-full px-6 py-6 space-y-8 animate-in fade-in duration-500">
             <Outlet />
           </div>

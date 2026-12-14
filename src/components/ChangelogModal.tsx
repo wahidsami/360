@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../services/api';
 import { Button } from './ui/UIComponents';
+import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
+import { useTranslation } from 'react-i18next';
 
 interface ChangelogEntry {
   version: string;
@@ -15,6 +17,10 @@ interface ChangelogModalProps {
 }
 
 export const ChangelogModal: React.FC<ChangelogModalProps> = ({ open, onClose }) => {
+  const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useAccessibleOverlay(open, onClose, dialogRef);
   const [entries, setEntries] = useState<ChangelogEntry[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -32,10 +38,10 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ open, onClose })
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg max-h-[85vh] overflow-hidden rounded-xl bg-slate-900 border border-slate-700 shadow-xl flex flex-col">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="relative w-full max-w-lg max-h-[85vh] overflow-hidden rounded-xl bg-slate-900 border border-slate-700 shadow-xl flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-700">
-          <h2 className="text-lg font-semibold text-slate-200">Changelog</h2>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800">
+          <h2 id={titleId} className="text-lg font-semibold text-slate-200">Changelog</h2>
+          <button type="button" onClick={onClose} aria-label={t('close')} className="p-2 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -59,7 +65,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ open, onClose })
         <div className="p-4 border-t border-slate-700">
           <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

@@ -21,7 +21,7 @@ import { GlassCard, Badge, Button, Modal } from '@/components/ui/UIComponents';
 import { ToolsPanel } from '@/components/ToolsPanel';
 import { api } from '@/services/api';
 import { Role, Project, ProjectUpdate } from '@/types';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatCurrency } from '../../utils/currency';
 import toast from 'react-hot-toast';
 
@@ -92,7 +92,7 @@ const MiniSparkline: React.FC<{ values: number[]; stroke: string; fill: string }
   }
 
   return (
-    <div className="h-14 w-24">
+    <div aria-hidden="true" className="h-14 w-24">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
           <Area type="monotone" dataKey="value" stroke={stroke} strokeWidth={2.5} fill={fill} fillOpacity={0.25} />
@@ -343,6 +343,7 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
                   {topPerformer && (
                     <button
                       type="button"
+                      aria-label={`${t('open_report')}: ${topPerformer.clientName}`}
                       onClick={() => openReportWorkspace(topPerformer)}
                       className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-2.5 text-cyan-200 transition-all hover:border-cyan-300/40 hover:bg-cyan-500/20"
                       title={t('open_report')}
@@ -502,6 +503,9 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
               <Badge variant="neutral" size="sm">{t('reviewed_checks')}: {stats.scoredChecks ?? 0}</Badge>
               <Badge variant="warning" size="sm">{t('checks_needing_attention')}: {stats.needsAttentionChecks ?? 0}</Badge>
             </div>
+            {!useCompactComplianceLayout && <ul className="sr-only" aria-label={t('client_compliance_comparison')}>
+              {complianceSeries.map((item) => <li key={item.clientId}>{item.clientName}: {item.compliancePercentage}%. {item.audited ? `${item.scoredChecks} ${t('reviewed_checks')}; ${item.needsAttentionChecks} ${t('checks_needing_attention')}` : t('not_audited_yet')}</li>)}
+            </ul>}
             {complianceSeries.length > 0 ? (
               <div className={`grid gap-5 ${useCompactComplianceLayout ? 'xl:grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_240px]'}`}>
                 <div className="rounded-3xl border border-slate-200/40 bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.12),transparent_45%)] p-3 dark:border-slate-800/70 dark:bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.18),transparent_48%)]">
@@ -542,7 +546,7 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
                     </div>
                   ) : (
                     <div className="max-h-[560px] overflow-y-auto pr-2">
-                      <div dir="ltr" className="w-full min-h-[220px]" style={{ height: complianceChartHeight }}>
+                      <div aria-hidden="true" dir="ltr" className="w-full min-h-[220px]" style={{ height: complianceChartHeight }}>
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart
                             data={complianceSeries}
@@ -655,9 +659,10 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
         )}
 
         <div className="xl:col-span-3 grid gap-6">
-          <GlassCard className="overflow-hidden cursor-pointer" title={t('audit_coverage')} onClick={() => navigate('/app/clients')}>
+          <GlassCard className="overflow-hidden" title={t('audit_coverage')}>
+            <p className="sr-only">{t('audit_coverage')}: {coveragePercentage}%. {stats.auditedClients ?? 0} {t('audited_clients')}; {Math.max((stats.totalClients ?? 0) - (stats.auditedClients ?? 0), 0)} {t('remaining_clients')}.</p>
             <div className="grid gap-5 md:grid-cols-[112px,1fr] md:items-center">
-              <div className="relative h-28 w-28 mx-auto">
+                <div className="relative h-28 w-28 mx-auto" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
                   <RadialBarChart
                     innerRadius="72%"
@@ -685,18 +690,19 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
                 </div>
               </div>
             </div>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-cyan-500 to-blue-500" style={{ width: `${coveragePercentage}%` }} />
+            <div role="progressbar" aria-label={t('audit_coverage')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={coveragePercentage} className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div aria-hidden="true" className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-cyan-500 to-blue-500" style={{ width: `${coveragePercentage}%` }} />
             </div>
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               {stats.auditedClients ?? 0} / {stats.totalClients ?? 0} {t('clients_audited_short')}
             </p>
+            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => navigate('/app/clients')}>{t('view_clients')}</Button>
           </GlassCard>
 
-          <GlassCard className="overflow-hidden cursor-pointer" title={t('findings_severity_mix')} onClick={() => navigate('/app/findings')}>
+          <GlassCard className="overflow-hidden" title={t('findings_severity_mix')}>
             {findingsSeverityData.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-[132px,1fr] md:items-center">
-                <div className="h-32">
+                <div className="h-32" aria-hidden="true">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={findingsSeverityData} dataKey="count" nameKey="name" innerRadius={34} outerRadius={56} stroke="none" paddingAngle={3}>
@@ -722,15 +728,19 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
             ) : (
               <p className="py-12 text-center text-sm font-medium italic text-slate-500 dark:text-slate-400">{t('no_data')}</p>
             )}
+            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => navigate('/app/findings')}>{t('findings')}</Button>
           </GlassCard>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 items-stretch gap-6">
-        <GlassCard className="xl:col-span-4 h-full overflow-hidden cursor-pointer" title={t('findings_status_overview')} onClick={() => navigate('/app/findings')}>
+        <GlassCard className="xl:col-span-4 h-full overflow-hidden" title={t('findings_status_overview')}>
+          {showFindingsStatusChart && <ul className="sr-only" aria-label={t('findings_status_overview')}>
+            {findingsStatusData.map((entry) => <li key={entry.name}>{entry.name}: {entry.count}</li>)}
+          </ul>}
           {findingsStatusData.length > 0 ? (
             showFindingsStatusChart ? (
-              <div className="h-[220px] w-full">
+              <div aria-hidden="true" className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={findingsStatusData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} opacity={0.2} />
@@ -766,12 +776,16 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
           ) : (
             <p className="py-12 text-center text-sm font-medium italic text-slate-500 dark:text-slate-400">{t('no_data')}</p>
           )}
+          <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => navigate('/app/findings')}>{t('findings')}</Button>
         </GlassCard>
 
-        <GlassCard className="xl:col-span-4 h-full overflow-hidden cursor-pointer" title={t('portfolio_health_snapshot')} onClick={() => navigate('/app/projects')}>
+        <GlassCard className="xl:col-span-4 h-full overflow-hidden" title={t('portfolio_health_snapshot')}>
+          {showPortfolioHealthChart && <ul className="sr-only" aria-label={t('portfolio_health_snapshot')}>
+            {portfolioHealthData.map((entry) => <li key={entry.name}>{entry.name}: {entry.count}</li>)}
+          </ul>}
           {portfolioHealthData.length > 0 ? (
             showPortfolioHealthChart ? (
-              <div dir="ltr" className="h-[220px] w-full">
+              <div aria-hidden="true" dir="ltr" className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={portfolioHealthData} layout="vertical" margin={{ top: 8, right: isRtl ? 132 : 16, left: isRtl ? 12 : 12, bottom: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} horizontal={false} opacity={0.2} />
@@ -815,6 +829,7 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
           ) : (
             <p className="py-12 text-center text-sm font-medium italic text-slate-500 dark:text-slate-400">{t('no_data')}</p>
           )}
+          <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => navigate('/app/projects')}>{t('projects')}</Button>
         </GlassCard>
 
       </div>
@@ -823,7 +838,7 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 items-stretch gap-6">
         {has('latest-updates') && (
-          <GlassCard id="dashboard-latest-updates" className="xl:col-span-5 h-full overflow-hidden" title={t('latest_updates')}>
+          <GlassCard className="xl:col-span-5 h-full overflow-hidden" title={t('latest_updates')}>
             <div className="space-y-5">
               {(stats.latestUpdates as ProjectUpdate[]).length > 0 ? (
                 (stats.latestUpdates as ProjectUpdate[]).map((update) => (
@@ -852,10 +867,10 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
             <div className="space-y-4">
               {(stats.projectsAtRisk as Project[]).length > 0 ? (
                 (stats.projectsAtRisk as Project[]).map((project) => (
-                  <div
+                  <Link
                     key={project.id}
-                    className="cursor-pointer rounded-2xl border border-rose-100 bg-rose-50/50 p-5 transition-all hover:bg-rose-50 dark:border-rose-500/20 dark:bg-rose-900/10 dark:hover:bg-rose-900/20"
-                    onClick={() => navigate(`/app/projects/${project.id}`)}
+                    to={`/app/projects/${project.id}`}
+                    className="block rounded-2xl border border-rose-100 bg-rose-50/50 p-5 transition-all hover:bg-rose-50 dark:border-rose-500/20 dark:bg-rose-900/10 dark:hover:bg-rose-900/20"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -869,7 +884,7 @@ export const AdminDashboard: React.FC<{ role: Role }> = ({ role }) => {
                     <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                       <div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-600" style={{ width: `${project.progress}%` }} />
                     </div>
-                  </div>
+                  </Link>
                 ))
               ) : (
                 <div className="rounded-3xl border border-[hsl(var(--brand-success)/0.2)] bg-[hsl(var(--brand-success)/0.08)] p-5">

@@ -595,8 +595,8 @@ const Settings: React.FC = () => {
                     {!c.enabled && <span className="ml-2 text-[hsl(var(--brand-warning))] text-xs">Disabled</span>}
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => openSsoModal(c)}><Pencil className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="sm" className="text-rose-400" onClick={() => handleDeleteSso(c.id)}><Trash2 className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit SSO configuration: ${c.name}`} onClick={() => openSsoModal(c)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete SSO configuration: ${c.name}`} onClick={() => handleDeleteSso(c.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}
@@ -690,8 +690,8 @@ const Settings: React.FC = () => {
                   <span className="font-medium text-white">{d.label}</span>
                   <span className="text-slate-500 text-sm">{d.key} · {d.fieldType}</span>
                   <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => openCfModal(d)}><Pencil className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="sm" className="text-rose-400" onClick={() => handleDeleteCf(d.id)}><Trash2 className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit custom field: ${d.label}`} onClick={() => openCfModal(d)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete custom field: ${d.label}`} onClick={() => handleDeleteCf(d.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}
@@ -767,8 +767,8 @@ const Settings: React.FC = () => {
                   <span className="font-medium text-white">{p.name}</span>
                   <span className="text-slate-500 text-sm">{p.targetHours}h {!p.enabled && <span className="text-[hsl(var(--brand-warning))]">Disabled</span>}</span>
                   <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => openSlaModal(p)}><Pencil className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="sm" className="text-rose-400" onClick={() => handleDeleteSla(p.id)}><Trash2 className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Edit SLA policy: ${p.name}`} onClick={() => openSlaModal(p)}><Pencil aria-hidden="true" className="w-4 h-4" /></Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-rose-400" aria-label={`Delete SLA policy: ${p.name}`} onClick={() => handleDeleteSla(p.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></Button>
                   </div>
                 </div>
               ))}

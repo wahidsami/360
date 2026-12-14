@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAccessibleOverlay } from '../../hooks/useAccessibleOverlay';
 import { Copy, Check } from 'lucide-react';
 
 // --- GlassCard ---
@@ -104,17 +106,20 @@ export const Badge = ({ children, variant = 'neutral', size = 'md', className = 
 
 // --- Form Elements ---
 export const Label = (props: React.LabelHTMLAttributes<HTMLLabelElement>) => (
-    <label className={`block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-2 ${props.className || ''}`} {...props}>
+    <label className={`block text-start text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-2 ${props.className || ''}`} {...props}>
         {props.children}
     </label>
 );
 
 export const Input = ({ label, className = '', id, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string }) => {
+    const generatedId = useId();
+    const inputId = id || generatedId;
     return (
-        <div className="space-y-1 w-full text-left">
-            {label && <Label htmlFor={id}>{label}</Label>}
+        <div className="space-y-1 w-full text-start">
+            {label && <Label htmlFor={inputId}>{label}</Label>}
             <input
-                id={id}
+                id={inputId}
+                aria-label={!label && !props['aria-label'] ? props.placeholder || props.name : props['aria-label']}
                 className={`input flex h-11 w-full px-4 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))/0.2] focus:border-[hsl(var(--ring))] transition-all ${className}`}
                 {...props}
             />
@@ -123,11 +128,14 @@ export const Input = ({ label, className = '', id, ...props }: React.InputHTMLAt
 };
 
 export const TextArea = ({ label, className = '', id, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) => {
+    const generatedId = useId();
+    const inputId = id || generatedId;
     return (
-        <div className="space-y-1 w-full text-left">
-            {label && <Label htmlFor={id}>{label}</Label>}
+        <div className="space-y-1 w-full text-start">
+            {label && <Label htmlFor={inputId}>{label}</Label>}
             <textarea
-                id={id}
+                id={inputId}
+                aria-label={!label && !props['aria-label'] ? props.placeholder || props.name : props['aria-label']}
                 className={`input flex min-h-[100px] w-full px-4 py-3 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))/0.2] focus:border-[hsl(var(--ring))] transition-all ${className}`}
                 {...props}
             />
@@ -136,18 +144,21 @@ export const TextArea = ({ label, className = '', id, ...props }: React.Textarea
 };
 
 export const Select = ({ label, className = '', id, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string }) => {
+    const generatedId = useId();
+    const inputId = id || generatedId;
     return (
-        <div className="space-y-1 w-full text-left">
-            {label && <Label htmlFor={id}>{label}</Label>}
+        <div className="space-y-1 w-full text-start">
+            {label && <Label htmlFor={inputId}>{label}</Label>}
             <div className="relative">
                 <select
-                    id={id}
+                    id={inputId}
+                    aria-label={!label && !props['aria-label'] ? props.name : props['aria-label']}
                     className={`input flex h-11 w-full px-4 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))/0.2] focus:border-[hsl(var(--ring))] appearance-none transition-all ${className}`}
                     {...props}
                 >
                     {children}
                 </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <div className="absolute end-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" aria-hidden="true">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
                     </svg>
@@ -201,14 +212,18 @@ export const KpiCard = ({ label, value, trend, trendUp, icon, compact = false, c
 
 // --- Modal ---
 export const Modal = ({ isOpen, onClose, title, children, className = '', maxWidth = 'max-w-lg' }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode; className?: string; maxWidth?: string }) => {
+    const { t } = useTranslation();
+    const titleId = useId();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useAccessibleOverlay(isOpen, onClose, dialogRef);
     if (!isOpen) return null;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 dark:bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className={`bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/50 rounded-2xl w-full ${maxWidth} ${className} shadow-2xl relative max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300`}>
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/50 rounded-2xl w-full ${maxWidth} ${className} shadow-2xl relative max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300`}>
                 <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800/50 sticky top-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md z-10">
-                    <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">{title}</h2>
-                    <button onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full transition-all">
+                    <h2 id={titleId} className="text-xl font-black text-slate-900 dark:text-white tracking-tight">{title}</h2>
+                    <button type="button" aria-label={t('close')} onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full transition-all">
                         ✕
                     </button>
                 </div>

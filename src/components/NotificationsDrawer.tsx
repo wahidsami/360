@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { Notification } from '../types';
 import { Button } from './ui/UIComponents';
+import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
 
 interface NotificationsDrawerProps {
   open: boolean;
@@ -15,6 +16,9 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
   const [list, setList] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useAccessibleOverlay(open, onClose, drawerRef);
 
   const load = async () => {
     setLoading(true);
@@ -58,11 +62,11 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
   return (
     <>
       <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} aria-hidden="true" />
-      <div className="fixed top-0 right-0 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-xl z-50 flex flex-col">
+      <section ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fixed top-0 right-0 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-xl z-50 flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-lg font-semibold text-white">{t('notifications')}</h2>
+            <h2 id={titleId} className="text-lg font-semibold text-white">{t('notifications')}</h2>
             {unreadCount > 0 && (
               <span className="px-2 py-0.5 text-xs bg-cyan-500/20 text-cyan-400 rounded-full">{unreadCount}</span>
             )}
@@ -73,14 +77,14 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
                 <CheckCheck className="w-4 h-4 mr-1" /> {t('mark_all_read')}
               </Button>
             )}
-            <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-lg">
+            <button type="button" onClick={onClose} aria-label={t('close')} className="p-2 text-slate-400 hover:text-white rounded-lg">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-2">
           {loading ? (
-            <p className="text-slate-500 text-center py-8">{t('loading')}...</p>
+            <p role="status" aria-live="polite" className="text-slate-500 text-center py-8">{t('loading')}...</p>
           ) : list.length === 0 ? (
             <p className="text-slate-500 text-center py-8">{t('no_notifications')}</p>
           ) : (
@@ -99,8 +103,8 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
                     {!n.readAt && (
                       <button
                         onClick={() => handleMarkRead(n.id)}
+                        aria-label={`${t('mark_read')}: ${n.title}`}
                         className="p-1.5 text-slate-400 hover:text-cyan-400 rounded"
-                        title={t('mark_read')}
                       >
                         <Check className="w-4 h-4" />
                       </button>
@@ -111,7 +115,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
             </ul>
           )}
         </div>
-      </div>
+      </section>
     </>
   );
 };

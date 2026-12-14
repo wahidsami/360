@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Briefcase, Flag, Clock, FileText, ArrowUpRight } from 'lucide-react';
 import { GlassCard, KpiCard, Badge } from "@/components/ui/UIComponents";
 import { ToolsPanel } from '@/components/ToolsPanel';
@@ -11,7 +11,6 @@ import { useAuth } from '../../contexts/AuthContext';
 export const ClientDashboard: React.FC<{ role: Role }> = ({ role }) => {
    const { t } = useTranslation();
    const { user } = useAuth();
-   const navigate = useNavigate();
    const location = useLocation();
    const [stats, setStats] = useState<any>(null);
    const [loading, setLoading] = useState(true);
@@ -54,8 +53,8 @@ export const ClientDashboard: React.FC<{ role: Role }> = ({ role }) => {
       return () => window.clearTimeout(timer);
    }, [location.hash, stats]);
 
-   if (loading) return <div className="text-center p-10 text-slate-500">{t('loading_portal')}</div>;
-   if (!stats) return <div className="text-center p-10 text-slate-500">{t('no_client_assoc')}</div>;
+   if (loading) return <div role="status" aria-live="polite" className="text-center p-10 text-slate-500">{t('loading_portal')}</div>;
+   if (!stats) return <div role="status" className="text-center p-10 text-slate-500">{t('no_client_assoc')}</div>;
 
    return (
       <div className="space-y-10">
@@ -78,7 +77,7 @@ export const ClientDashboard: React.FC<{ role: Role }> = ({ role }) => {
                <GlassCard title={t('my_projects')}>
                   <div className="space-y-4 mt-4">
                      {(stats.myProjects || []).map((p: any) => (
-                        <div key={p.id} className="p-5 bg-slate-50/50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/50 rounded-2xl cursor-pointer hover:bg-white dark:hover:bg-slate-800/60 hover:shadow-lg transition-all group" onClick={() => navigate(`/app/projects/${p.id}`)}>
+                        <Link key={p.id} to={`/app/projects/${p.id}`} className="block p-5 bg-slate-50/50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/50 rounded-2xl hover:bg-white dark:hover:bg-slate-800/60 hover:shadow-lg transition-all group focus-visible:scale-[1.01]">
                            <div className="flex justify-between items-start mb-3">
                               <div>
                                  <h4 className="font-bold text-slate-800 dark:text-slate-200 tracking-tight group-hover:text-cyan-600 transition-colors">{p.name || t('untitled_project')}</h4>
@@ -86,11 +85,11 @@ export const ClientDashboard: React.FC<{ role: Role }> = ({ role }) => {
                               </div>
                               <Badge variant={p.health === 'good' ? 'success' : 'warning'} size="sm">{p.health || 'unknown'}</Badge>
                            </div>
-                           <div className="w-full bg-slate-100 dark:bg-slate-900 rounded-full h-2 overflow-hidden shadow-inner">
-                              <div className="bg-gradient-to-r from-cyan-400 to-blue-500 h-full rounded-full transition-all duration-1000 group-hover:scale-x-105 origin-left" style={{ width: `${p.progress || 0}%` }}></div>
+                           <div role="progressbar" aria-label={`${p.name || t('untitled_project')} ${t('progress')}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, p.progress || 0))} className="w-full bg-slate-100 dark:bg-slate-900 rounded-full h-2 overflow-hidden shadow-inner">
+                              <div aria-hidden="true" className="bg-gradient-to-r from-cyan-400 to-blue-500 h-full rounded-full transition-all duration-1000 group-hover:scale-x-105 origin-left" style={{ width: `${p.progress || 0}%` }}></div>
                            </div>
                            <div className="flex justify-end mt-2 text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest">{p.progress || 0}{t('percent_complete')}</div>
-                        </div>
+                        </Link>
                      ))}
                      {(!stats.myProjects || stats.myProjects.length === 0) && <p className="text-slate-500 text-sm font-medium text-center py-6 italic">{t('no_active_projects')}</p>}
                   </div>
@@ -98,7 +97,7 @@ export const ClientDashboard: React.FC<{ role: Role }> = ({ role }) => {
             </div>
 
             <div className="space-y-6">
-               <GlassCard id="shared-files" title={t('shared_files')}>
+               <GlassCard title={t('shared_files')}>
                   <div className="space-y-3 mt-4">
                      {(stats.files || []).map((f: any) => (
                         <button

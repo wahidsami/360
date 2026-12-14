@@ -12,7 +12,8 @@ import AcceptInvite from './pages/auth/AcceptInvite';
 import AuthCallback from './pages/auth/AuthCallback';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { Role } from './types';
-import './services/i18n';
+import i18n from './services/i18n';
+import { syncDocumentLocale } from './services/documentLocale';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const ClientList = React.lazy(() => import('./pages/Clients').then((module) => ({ default: module.ClientList })));
 const ClientCreate = React.lazy(() => import('./pages/ClientCreate').then((module) => ({ default: module.ClientCreate })));
@@ -63,6 +64,12 @@ const App: React.FC = () => {
     document.documentElement.classList.toggle('theme-light', theme === 'light');
     document.documentElement.classList.toggle('dark', theme === 'dark');
     localStorage.setItem('arena360_theme', theme);
+  }, []);
+
+  React.useEffect(() => {
+    syncDocumentLocale(i18n.language);
+    i18n.on('languageChanged', syncDocumentLocale);
+    return () => i18n.off('languageChanged', syncDocumentLocale);
   }, []);
 
   const routeFallback = (

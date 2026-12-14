@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Eye, Archive, Folder, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Search, Archive, Folder, Trash2 } from 'lucide-react';
 import { Project, Client, Permission } from '../types';
 import { api } from '../services/api';
 import { GlassCard, Button, Badge, Input, Select } from '../components/ui/UIComponents';
@@ -67,7 +68,7 @@ export const ProjectsList: React.FC = () => {
           <p className="text-slate-400">{t('projects_subtitle')}</p>
         </div>
         <PermissionGate permission={Permission.MANAGE_PROJECTS}>
-          <Button onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
+          <Button type="button" onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
             <Plus className="w-4 h-4 mr-2" /> {t('add_project')}
           </Button>
         </PermissionGate>
@@ -78,13 +79,14 @@ export const ProjectsList: React.FC = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 w-5 h-5 text-slate-500 rtl:right-3 rtl:left-auto" />
             <Input
+              aria-label={t('search_projects')}
               placeholder={t('search')}
               className="pl-10 rtl:pr-10"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+          <Select aria-label={t('filter_by_status')} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
             <option value="all">{t('all_statuses')}</option>
             <option value="planning">{t('planning')}</option>
             <option value="in_progress">{t('in_progress')}</option>
@@ -101,31 +103,32 @@ export const ProjectsList: React.FC = () => {
       <GlassCard className="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
+            <caption className="sr-only">{t('projects')}</caption>
             <thead>
               <tr className="border-b border-slate-700/50 text-slate-400 text-sm">
-                <th className="p-6 font-medium">{t('project_name')}</th>
-                <th className="p-6 font-medium">{t('client_name')}</th>
-                <th className="p-6 font-medium">{t('status')}</th>
-                <th className="p-6 font-medium">{t('health')}</th>
-                <th className="p-6 font-medium">{t('progress')}</th>
-                <th className="p-6 font-medium">{t('deadline')}</th>
-                <th className="p-6 font-medium text-right">{t('actions')}</th>
+                <th scope="col" className="p-6 font-medium">{t('project_name')}</th>
+                <th scope="col" className="p-6 font-medium">{t('client_name')}</th>
+                <th scope="col" className="p-6 font-medium">{t('status')}</th>
+                <th scope="col" className="p-6 font-medium">{t('health')}</th>
+                <th scope="col" className="p-6 font-medium">{t('progress')}</th>
+                <th scope="col" className="p-6 font-medium">{t('deadline')}</th>
+                <th scope="col" className="p-6 font-medium text-right">{t('actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {loading ? (
-                <tr><td colSpan={7} className="p-8 text-center text-slate-500">{t('retrieving_mission_data')}</td></tr>
+                <tr><td colSpan={7} role="status" aria-live="polite" className="p-8 text-center text-slate-500">{t('retrieving_mission_data')}</td></tr>
               ) : filteredProjects.length === 0 ? (
-                <tr><td colSpan={7} className="p-8 text-center text-slate-500">{t('no_projects_found')}</td></tr>
+                <tr><td colSpan={7} role="status" className="p-8 text-center text-slate-500">{t('no_projects_found')}</td></tr>
               ) : (
                 filteredProjects.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-800/30 transition-colors cursor-pointer group" onClick={() => navigate(p.id)}>
+                  <tr key={p.id} className="hover:bg-slate-800/30 transition-colors group">
                     <td className="p-6">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-cyan-900/20 text-cyan-400 flex items-center justify-center">
                           <Folder className="w-5 h-5" />
                         </div>
-                        <span className="font-medium text-slate-200">{p.name}</span>
+                        <Link to={`/app/projects/${p.id}`} className="font-medium text-slate-200 underline-offset-4 hover:underline focus-visible:underline">{p.name}</Link>
                       </div>
                     </td>
                     <td className="p-6 text-slate-400">{clients[p.clientId] || t('unknown')}</td>
@@ -144,13 +147,11 @@ export const ProjectsList: React.FC = () => {
                     <td className="p-6 text-slate-400 text-sm">{p.deadline || (p as any).endDate}</td>
                     <td className="p-6 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => navigate(p.id)}><Eye className="w-4 h-4" /></Button>
                         <PermissionGate permission={Permission.MANAGE_PROJECTS}>
-                          <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`${p.id}/edit`); }}>
+                          <Button type="button" variant="ghost" size="sm" aria-label={`${t('edit_project')}: ${p.name}`} onClick={() => navigate(`${p.id}/edit`)}>
                             <Folder className="w-4 h-4 text-slate-400 hover:text-[hsl(var(--brand-warning))]" />
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={async (e) => {
-                            e.stopPropagation();
+                          <Button type="button" variant="ghost" size="sm" aria-label={`${t('delete')}: ${p.name}`} onClick={async () => {
                             const shouldDelete = await confirm({
                               title: 'Delete Project',
                               message: 'Are you sure you want to completely delete this project?',

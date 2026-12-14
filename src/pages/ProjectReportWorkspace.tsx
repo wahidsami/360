@@ -203,7 +203,7 @@ const decodeMojibakeRecord = <T extends Record<string, string>>(record: T): T =>
 };
 
 export const ProjectReportWorkspace: React.FC = () => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { projectId, reportId } = useParams();
   const { user, hasPermission } = useAuth();
@@ -899,7 +899,7 @@ export const ProjectReportWorkspace: React.FC = () => {
     <div className="space-y-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex gap-3">
-          <Button variant="ghost" onClick={handleGoBack}>
+          <Button type="button" variant="ghost" aria-label={t('back_to_project')} onClick={handleGoBack}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
@@ -1166,8 +1166,8 @@ export const ProjectReportWorkspace: React.FC = () => {
                     {canManageDraftContent && (
                       <td className="py-4 text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => openEntryModal(entry)}><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="sm" className="text-rose-500" onClick={() => handleDeleteEntry(entry)}><Trash2 className="h-4 w-4" /></Button>
+                          <Button type="button" variant="ghost" size="sm" aria-label={`${t('edit')}: ${entry.issueTitle}`} onClick={() => openEntryModal(entry)}><Pencil aria-hidden="true" className="h-4 w-4" /></Button>
+                          <Button type="button" variant="ghost" size="sm" className="text-rose-500" aria-label={`${t('delete')}: ${entry.issueTitle}`} onClick={() => handleDeleteEntry(entry)}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
                         </div>
                       </td>
                     )}

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Building2, FolderPlus, UserPlus, X } from 'lucide-react';
 import { Button } from '../components/ui/UIComponents';
 import { api } from '../services/api';
+import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
 
 type OnboardingStatus = {
   completed: boolean;
@@ -14,6 +15,8 @@ export const OnboardingWizard: React.FC = () => {
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [dismissing, setDismissing] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
   const load = async () => {
     try {
@@ -40,13 +43,15 @@ export const OnboardingWizard: React.FC = () => {
     }
   };
 
+  useAccessibleOverlay(!loading && !!status && !status.completed, handleDismiss, dialogRef);
+
   if (loading || !status || status.completed) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl shadow-xl overflow-hidden">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl shadow-xl overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-slate-700">
-          <h2 className="text-lg font-semibold text-white">Welcome to Arena360</h2>
+          <h2 id={titleId} className="text-lg font-semibold text-white">Welcome to Arena360</h2>
           <button
             type="button"
             onClick={handleDismiss}
@@ -131,7 +136,7 @@ export const OnboardingWizard: React.FC = () => {
             </Button>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

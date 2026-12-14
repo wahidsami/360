@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle, Clock, AlertCircle, Briefcase } from 'lucide-react';
 import { GlassCard, KpiCard, Badge, Button } from "@/components/ui/UIComponents";
 import { ToolsPanel } from '@/components/ToolsPanel';
@@ -97,12 +97,7 @@ export const DevDashboard: React.FC<{ role: Role }> = ({ role }) => {
   const visibleTasks = tasks.filter(t => t.status !== 'done').slice(0, 5);
   const activityTasks = tasks.slice(0, 3);
 
-  const handleTaskOpen = (task: DashboardTask) => {
-    if (!task.projectId) return;
-    navigate(`/app/projects/${task.projectId}?tab=tasks`);
-  };
-
-  if (loading) return <div className="text-center p-10 text-slate-500">{t('loading_workspace')}</div>;
+  if (loading) return <div role="status" aria-live="polite" className="text-center p-10 text-slate-500">{t('loading_workspace')}</div>;
 
   return (
     <div className="space-y-8">
@@ -124,24 +119,29 @@ export const DevDashboard: React.FC<{ role: Role }> = ({ role }) => {
         <div className="lg:col-span-2">
           <GlassCard title={t('assigned_to_me')}>
             <div className="space-y-3">
-              {visibleTasks.map(task => (
-                <div key={task.id} className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-700/30 hover:bg-white dark:hover:bg-slate-800/50 transition-all shadow-sm hover:shadow-md group cursor-pointer" onClick={() => handleTaskOpen(task)}>
-                  <div className="flex items-start gap-4">
-                    <div className={`mt-1.5 w-2.5 h-2.5 rounded-full shadow-sm ${task.priority === 'urgent' ? 'bg-red-500 animate-pulse' : task.priority === 'high' ? 'bg-brand-warning' : 'bg-cyan-500'}`} />
-                    <div>
-                      <p className="font-bold text-slate-800 dark:text-slate-200 tracking-tight">{task.title}</p>
-                      <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-500 mt-1 uppercase tracking-widest">
-                        <Briefcase className="w-3 h-3" />
-                        <span>{task.projectName || t('unknown_project')}</span>
-                        {task.dueDate && (
-                          <span className={new Date(task.dueDate) < new Date() ? 'text-rose-500' : ''}>{t('due_colon')} {new Date(task.dueDate).toLocaleDateString()}</span>
-                        )}
+              {visibleTasks.map(task => {
+                const taskCard = (
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-700/30 hover:bg-white dark:hover:bg-slate-800/50 transition-all shadow-sm hover:shadow-md group">
+                    <div className="flex items-start gap-4">
+                      <div className={`mt-1.5 w-2.5 h-2.5 rounded-full shadow-sm ${task.priority === 'urgent' ? 'bg-red-500 animate-pulse' : task.priority === 'high' ? 'bg-brand-warning' : 'bg-cyan-500'}`} />
+                      <div>
+                        <p className="font-bold text-slate-800 dark:text-slate-200 tracking-tight">{task.title}</p>
+                        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-500 mt-1 uppercase tracking-widest">
+                          <Briefcase className="w-3 h-3" />
+                          <span>{task.projectName || t('unknown_project')}</span>
+                          {task.dueDate && (
+                            <span className={new Date(task.dueDate) < new Date() ? 'text-rose-500' : ''}>{t('due_colon')} {new Date(task.dueDate).toLocaleDateString()}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
+                    <Badge variant={task.status === 'review' ? 'warning' : 'neutral'} size="sm">{task.status.replace('_', ' ')}</Badge>
                   </div>
-                  <Badge variant={task.status === 'review' ? 'warning' : 'neutral'} size="sm">{task.status.replace('_', ' ')}</Badge>
-                </div>
-              ))}
+                );
+                return task.projectId
+                  ? <Link key={task.id} to={`/app/projects/${task.projectId}?tab=tasks`} className="block">{taskCard}</Link>
+                  : <div key={task.id}>{taskCard}</div>;
+              })}
               {visibleTasks.length === 0 && <p className="text-slate-500 italic p-4 text-center">{t('no_tasks')}</p>}
             </div>
             <Button variant="ghost" className="w-full mt-4 text-slate-500 hover:text-cyan-600 font-bold uppercase tracking-widest text-xs" onClick={() => navigate('/app/my-work')}>{t('view_all_work')}</Button>

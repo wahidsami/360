@@ -1,8 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
+<head>
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<script>
+  try {
+    const locale = localStorage.getItem('arena360_language') === 'ar' ? 'ar' : 'en';
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  } catch {
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
+  }
+</script>
 <title>Arena 360 | Project System</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico" />
 <!-- Fonts: Inter for UI, Orbitron for Headings (Sci-fi feel), Cairo for Arabic -->
