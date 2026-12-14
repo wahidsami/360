@@ -656,6 +656,7 @@ export class ReportBuilderService {
         previewTag: 'Arena360 accessibility report',
         coverTag: 'Accessibility audit report',
         introduction: 'Introduction',
+        userNotesTitle: 'User Notes',
         executiveSummary: 'Statistics summary',
         recommendationSummary: 'Recommendations summary',
         findingsTag: 'Detailed audit log',
@@ -718,6 +719,7 @@ export class ReportBuilderService {
       previewTag: 'تقرير إمكانية الوصول من Arena360',
       coverTag: 'تقرير تدقيق إمكانية الوصول',
       introduction: '\u0627\u0644\u0645\u0642\u062F\u0645\u0629',
+      userNotesTitle: 'ملاحظات المستخدم',
       executiveSummary: 'ملخص الإحصاءات',
       recommendationSummary: 'ملخص التوصيات',
       findingsTag: 'سجل الملاحظات التفصيلي',
@@ -1127,6 +1129,7 @@ export class ReportBuilderService {
       this.normalizeDisplayText(summary.introduction) ||
       this.normalizeDisplayText(report.description) ||
       labels.sampleDescription;
+    const userNotes = this.normalizeDisplayText(report.userNotes);
     const statisticsNarrative = this.normalizeDisplayText(summary.statisticsSummary || summary.executiveSummary);
     const strengthsNarrative = this.normalizeDisplayText((summary as any).strengthsSummary);
     const complianceNarrative = this.normalizeDisplayText((summary as any).complianceSummary);
@@ -1821,6 +1824,7 @@ export class ReportBuilderService {
                     </div>
                   </div>
                 </div>
+                ${userNotes ? `<section class="card" aria-label="${this.escapeHtml(labels.userNotesTitle)}"><h3>${this.escapeHtml(labels.userNotesTitle)}</h3><p class="narrative">${this.escapeHtml(userNotes).replace(/\n/g, '<br />')}</p></section>` : ''}
               </div>
             </div>
           </section>
@@ -2372,6 +2376,7 @@ export class ReportBuilderService {
       data: {
         ...(dto.title != null && { title: dto.title.trim() }),
         ...(dto.description !== undefined && { description: dto.description?.trim() || null }),
+        ...(dto.userNotes !== undefined && { userNotes: dto.userNotes.trim() || null }),
         ...(outputLocale && { outputLocale }),
         ...(dto.status != null && { status: dto.status }),
         ...(dto.visibility != null && { visibility: dto.visibility }),

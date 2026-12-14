@@ -1586,6 +1586,7 @@ export const api = {
       payload: Partial<{
         title: string;
         description: string;
+        userNotes: string;
         outputLocale: 'en' | 'ar';
         status: ProjectReportStatus;
         visibility: ProjectReportVisibility;

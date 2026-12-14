@@ -268,6 +268,7 @@ export interface ProjectReport {
   templateVersionId: string;
   title: string;
   description?: string | null;
+  userNotes?: string | null;
   outputLocale: ProjectReportOutputLocale;
   status: ProjectReportStatus;
   visibility: ProjectReportVisibility;

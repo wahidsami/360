@@ -5,6 +5,8 @@ import { api } from '../services/api';
 import { Notification } from '../types';
 import { Button } from './ui/UIComponents';
 import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
+import { useNavigate } from 'react-router-dom';
+import { getNotificationDestination } from '../utils/notificationNavigation';
 
 interface NotificationsDrawerProps {
   open: boolean;
@@ -12,7 +14,8 @@ interface NotificationsDrawerProps {
 }
 
 export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, onClose }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const [list, setList] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -42,8 +45,19 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
       await api.notifications.markRead(id);
       setList(prev => prev.map(n => n.id === id ? { ...n, readAt: new Date().toISOString() } : n));
       setUnreadCount(c => Math.max(0, c - 1));
+      return true;
     } catch (e) {
       console.error('Mark read failed', e);
+      return false;
+    }
+  };
+
+  const handleOpenNotification = async (notification: Notification) => {
+    const destination = getNotificationDestination(notification);
+    if (!notification.readAt) await handleMarkRead(notification.id);
+    if (destination) {
+      onClose();
+      navigate(destination);
     }
   };
 
@@ -62,7 +76,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
   return (
     <>
       <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} aria-hidden="true" />
-      <section ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fixed top-0 right-0 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-xl z-50 flex flex-col">
+      <section ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fixed top-0 end-0 h-full w-full max-w-md bg-slate-900 border-s border-slate-800 shadow-xl z-50 flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5 text-cyan-400" />
@@ -96,12 +110,23 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-slate-200 truncate">{n.title}</p>
-                      {n.body && <p className="text-sm text-slate-400 mt-0.5 line-clamp-2">{n.body}</p>}
-                      <p className="text-xs text-slate-500 mt-1">{new Date(n.createdAt).toLocaleString()}</p>
+                      {getNotificationDestination(n) ? (
+                        <button type="button" onClick={() => handleOpenNotification(n)} aria-label={`${t('open_notification')}: ${n.title}`} className="block w-full text-start rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                          <span className="block font-medium text-slate-200 truncate">{n.title}</span>
+                          {n.body && <span className="block text-sm text-slate-400 mt-0.5 line-clamp-2">{n.body}</span>}
+                          <span className="block text-xs text-slate-500 mt-1">{new Date(n.createdAt).toLocaleString(i18n.language)}</span>
+                        </button>
+                      ) : (
+                        <div>
+                          <p className="font-medium text-slate-200 truncate">{n.title}</p>
+                          {n.body && <p className="text-sm text-slate-400 mt-0.5 line-clamp-2">{n.body}</p>}
+                          <p className="text-xs text-slate-500 mt-1">{new Date(n.createdAt).toLocaleString(i18n.language)}</p>
+                        </div>
+                      )}
                     </div>
                     {!n.readAt && (
                       <button
+                        type="button"
                         onClick={() => handleMarkRead(n.id)}
                         aria-label={`${t('mark_read')}: ${n.title}`}
                         className="p-1.5 text-slate-400 hover:text-cyan-400 rounded"

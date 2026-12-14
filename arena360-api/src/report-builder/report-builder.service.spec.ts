@@ -63,6 +63,34 @@ describe('ReportBuilderService', () => {
     expect(aiService.generateProjectReportNarratives).not.toHaveBeenCalled();
   });
 
+  it('persists dedicated user notes without using the report description field', async () => {
+    jest.spyOn(service as any, 'ensureProjectReportAccess').mockResolvedValue({ id: 'report-1', projectId: 'project-1', status: 'DRAFT', visibility: 'INTERNAL' });
+    prisma.projectReport.update.mockResolvedValue({ id: 'report-1', projectId: 'project-1', visibility: 'INTERNAL', userNotes: 'Context from the user' });
+
+    await service.updateProjectReport('report-1', user, { userNotes: '  Context from the user  ' });
+
+    expect(prisma.projectReport.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'report-1' },
+      data: expect.objectContaining({ userNotes: 'Context from the user' }),
+    }));
+    expect(prisma.projectReport.update.mock.calls[0][0].data).not.toHaveProperty('description');
+  });
+
+  it('includes non-empty dedicated user notes in generated report HTML and keeps empty notes optional', () => {
+    const render = (userNotes: string | null) => (service as any).renderReportHtml({
+      report: {
+        title: 'Test report', description: 'Description field', userNotes,
+        client: { name: 'Client' }, project: { name: 'Project' }, performedBy: { name: 'Auditor' },
+        templateVersion: { schemaJson: {} }, createdAt: new Date('2026-01-01T00:00:00Z'), summaryJson: {},
+      },
+      entries: [], locale: 'en', direction: 'ltr',
+    });
+    const withNotes = render('Distinct report notes');
+    expect(withNotes).toContain('User Notes');
+    expect(withNotes).toContain('Distinct report notes');
+    expect(render(null)).not.toContain('class="card" aria-label="User Notes"');
+  });
+
   it('fails export with a deployment-safe error when the configured browser path is missing', async () => {
     config.get.mockImplementation((key: string) => {
       if (key === 'PUPPETEER_EXECUTABLE_PATH') return 'Z:/missing/chrome.exe';

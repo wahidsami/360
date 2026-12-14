@@ -2,15 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Edit, Archive, RotateCcw, Trash2 } from 'lucide-react';
+import { Plus, Search, Edit, Archive, RotateCcw, Trash2, FileSpreadsheet, FileDown } from 'lucide-react';
 import { Client, Permission, Project } from '../types';
 import { api } from '../services/api';
 import { GlassCard, Button, Badge, Input, Select } from '../components/ui/UIComponents';
 import { PermissionGate } from '../components/PermissionGate';
 import { useAppDialog } from '../contexts/DialogContext';
+import { buildClientsPdfHtml, buildClientsXlsx, downloadBlob, ClientExportRow, filterClientDataset, summarizeClientDataset } from '../utils/clientExports';
 
 export const ClientList: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { confirm } = useAppDialog();
   const [clients, setClients] = useState<Client[]>([]);
@@ -20,6 +21,8 @@ export const ClientList: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [industryFilter, setIndustryFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [exportError, setExportError] = useState('');
+  const clientSummary = React.useMemo(() => summarizeClientDataset(clients, projects), [clients, projects]);
 
   useEffect(() => {
     loadData();
@@ -40,31 +43,36 @@ export const ClientList: React.FC = () => {
     setLoading(false);
   };
 
-  const getActiveProjectCount = (clientId: string) => {
-    return projects.filter(p => p.clientId === clientId && p.status !== 'deployed').length;
+  const getAssociatedProjectCount = (clientId: string) => clientSummary.projectCounts.get(clientId) || 0;
+
+  const makeExportRows = (): ClientExportRow[] => filteredClients.map((client) => ({
+    name: client.name,
+    status: t(client.status),
+    industry: client.industry || '',
+    contactPerson: client.contactPerson || '',
+    email: client.email || '',
+    phone: client.phone || '',
+    website: client.website || '',
+    address: client.address || '',
+    projectCount: getAssociatedProjectCount(client.id),
+  }));
+  const exportHeaders = [t('client_name'), t('status'), t('industry'), t('contact_person'), t('email'), t('phone'), t('website'), t('address'), t('associated_projects')];
+  const handleExportExcel = () => {
+    const isArabic = i18n.language.startsWith('ar');
+    const date = new Date().toISOString().slice(0, 10);
+    downloadBlob(buildClientsXlsx(makeExportRows(), exportHeaders, isArabic, t('clients')), `${isArabic ? 'العملاء' : 'clients'}-${date}.xlsx`);
+  };
+  const handleExportPdf = () => {
+    setExportError('');
+    const html = buildClientsPdfHtml(makeExportRows(), exportHeaders, t('clients_report'), i18n.language.startsWith('ar') ? 'ar' : 'en');
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { setExportError(t('client_pdf_popup_blocked')); return; }
+    printWindow.document.open(); printWindow.document.write(html); printWindow.document.close();
+    window.setTimeout(() => { printWindow.focus(); printWindow.print(); }, 100);
   };
 
   const filterClients = () => {
-    let result = clients;
-
-    if (searchTerm) {
-      result = result.filter(c =>
-        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.contactPerson.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
-
-    if (statusFilter !== 'all') {
-      result = result.filter(c => c.status === statusFilter);
-    } else {
-      result = result.filter(c => c.status !== 'archived');
-    }
-
-    if (industryFilter !== 'all') {
-      result = result.filter(c => c.industry === industryFilter);
-    }
-
-    setFilteredClients(result);
+    setFilteredClients(filterClientDataset(clients, { search: searchTerm, status: statusFilter, industry: industryFilter }));
   };
 
   const handleArchive = async (id: string, e: React.MouseEvent) => {
@@ -105,7 +113,7 @@ export const ClientList: React.FC = () => {
     loadData();
   };
 
-  const industries = Array.from(new Set(clients.map(c => c.industry)));
+  const industries = Array.from(new Set(clients.map(c => c.industry).filter(Boolean)));
 
   return (
     <div className="space-y-6">
@@ -114,12 +122,30 @@ export const ClientList: React.FC = () => {
           <h1 className="text-3xl font-bold font-display text-white">{t('clients')}</h1>
           <p className="text-slate-400">{t('clients_subtitle')}</p>
         </div>
-        <PermissionGate permission={Permission.MANAGE_CLIENTS}>
-          <Button type="button" onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
-            <Plus className="w-4 h-4 mr-2" /> {t('add_client')}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={handleExportExcel} aria-label={t('export_clients_excel')}>
+            <FileSpreadsheet className="w-4 h-4 me-2" /> {t('export_excel')}
           </Button>
-        </PermissionGate>
+          <Button type="button" variant="outline" onClick={handleExportPdf} aria-label={t('export_clients_pdf')}>
+            <FileDown className="w-4 h-4 me-2" /> {t('export_pdf')}
+          </Button>
+          <PermissionGate permission={Permission.MANAGE_CLIENTS}>
+            <Button type="button" onClick={() => navigate('new')} className="shadow-lg shadow-cyan-500/20">
+              <Plus className="w-4 h-4 me-2" /> {t('add_client')}
+            </Button>
+          </PermissionGate>
+        </div>
       </div>
+
+      {exportError && <p role="alert" className="text-sm text-rose-400">{exportError}</p>}
+
+      <section aria-labelledby="clients-kpi-heading" aria-live="polite" aria-atomic="true" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <h2 id="clients-kpi-heading" className="sr-only">{t('client_summary')}</h2>
+        <GlassCard className="p-4"><h3 className="text-sm text-slate-400">{t('total_clients_including_archived')}</h3><p className="mt-1 text-2xl font-bold text-white">{clientSummary.total}</p></GlassCard>
+        <GlassCard className="p-4"><h3 className="text-sm text-slate-400">{t('active_clients')}</h3><p className="mt-1 text-2xl font-bold text-white">{clientSummary.active}</p></GlassCard>
+        <GlassCard className="p-4"><h3 className="text-sm text-slate-400">{t('inactive_clients')}</h3><p className="mt-1 text-2xl font-bold text-white">{clientSummary.inactive}</p></GlassCard>
+        <GlassCard className="p-4"><h3 className="text-sm text-slate-400">{t('associated_projects')}</h3><p className="mt-1 text-2xl font-bold text-white">{clientSummary.projects}</p></GlassCard>
+      </section>
 
       {/* Filters Toolbar */}
       <GlassCard className="p-4">
@@ -161,7 +187,7 @@ export const ClientList: React.FC = () => {
               <tr className="border-b border-slate-700/50 text-slate-400 text-sm">
                 <th scope="col" className="p-6 font-medium">{t('client_name')}</th>
                 <th scope="col" className="p-6 font-medium">{t('status')}</th>
-                <th scope="col" className="p-6 font-medium">{t('active_projects')}</th>
+                <th scope="col" className="p-6 font-medium">{t('associated_projects')}</th>
                 <th scope="col" className="p-6 font-medium">{t('last_activity')}</th>
                 <th scope="col" className="p-6 font-medium text-right">{t('actions')}</th>
               </tr>
@@ -213,7 +239,7 @@ export const ClientList: React.FC = () => {
                         </Badge>
                     </td>
                     <td className="p-6">
-                      <span className="font-mono text-cyan-400 font-bold">{getActiveProjectCount(client.id)}</span>
+                      <span className="font-mono text-cyan-400 font-bold">{getAssociatedProjectCount(client.id)}</span>
                     </td>
                     <td className="p-6 text-slate-400 text-sm">
                       {new Date(client.lastActivity).toLocaleDateString()}

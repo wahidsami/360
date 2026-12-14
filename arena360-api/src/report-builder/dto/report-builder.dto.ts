@@ -6,6 +6,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  MaxLength,
   IsUrl,
   Min,
 } from 'class-validator';
@@ -139,6 +140,11 @@ export class UpdateProjectReportDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  userNotes?: string;
 
   @IsOptional()
   @IsString()

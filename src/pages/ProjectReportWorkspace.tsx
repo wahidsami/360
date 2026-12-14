@@ -454,6 +454,8 @@ export const ProjectReportWorkspace: React.FC = () => {
 
   const [loading, setLoading] = React.useState(true);
   const [report, setReport] = React.useState<ProjectReport | null>(null);
+  const [userNotesDraft, setUserNotesDraft] = React.useState('');
+  const [savingUserNotes, setSavingUserNotes] = React.useState(false);
   const [entries, setEntries] = React.useState<ProjectReportEntry[]>([]);
   const [entryModalOpen, setEntryModalOpen] = React.useState(false);
   const [editingEntry, setEditingEntry] = React.useState<ProjectReportEntry | null>(null);
@@ -624,6 +626,7 @@ export const ProjectReportWorkspace: React.FC = () => {
         api.reportBuilderProjects.listEntries(reportId),
       ]);
       setReport(reportData);
+      setUserNotesDraft(reportData.userNotes || '');
       setEntries((entryData || []).map(normalizeWorkspaceEntry));
       setPreviewLocale(reportData.outputLocale || getAccessibilityOutputLocale(reportData.templateVersion));
     } catch (error) {
@@ -884,6 +887,25 @@ export const ProjectReportWorkspace: React.FC = () => {
     }
   };
 
+  const handleSaveUserNotes = async () => {
+    if (!reportId || !canEditReport || userNotesDraft.length > 20000) {
+      if (userNotesDraft.length > 20000) toast.error(t('report_user_notes_too_long'));
+      return;
+    }
+    setSavingUserNotes(true);
+    try {
+      const updated = await api.reportBuilderProjects.updateProjectReport(reportId, { userNotes: userNotesDraft });
+      setReport(updated);
+      setUserNotesDraft(updated.userNotes || '');
+      toast.success(t('report_user_notes_saved'));
+    } catch (error) {
+      console.error(error);
+      toast.error(t('report_user_notes_save_failed'));
+    } finally {
+      setSavingUserNotes(false);
+    }
+  };
+
   if (loading) {
     return <GlassCard><p className="text-sm text-slate-600 dark:text-slate-400">{copy.loadingReport}</p></GlassCard>;
   }
@@ -1011,6 +1033,28 @@ export const ProjectReportWorkspace: React.FC = () => {
         </div>
         </div>
       </div>
+
+      {canEditReport && (
+        <GlassCard>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t('report_user_notes_title')}</h2>
+          <p id="report-user-notes-help" className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('report_user_notes_help')}</p>
+          <TextArea
+            label={t('report_user_notes_label')}
+            aria-describedby="report-user-notes-help"
+            value={userNotesDraft}
+            maxLength={20000}
+            onChange={(event) => setUserNotesDraft(event.target.value)}
+            dir={isArabic ? 'rtl' : 'ltr'}
+            className="mt-3 min-h-32"
+          />
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-xs text-slate-500" aria-live="polite">{t('report_user_notes_characters', { count: userNotesDraft.length })}</span>
+            <Button type="button" onClick={handleSaveUserNotes} disabled={savingUserNotes || !canEditReport}>
+              {savingUserNotes ? t('saving') : t('save_notes')}
+            </Button>
+          </div>
+        </GlassCard>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <GlassCard className="p-3 md:p-4">

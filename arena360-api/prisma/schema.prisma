@@ -923,6 +923,7 @@ model ProjectReport {
   templateVersion   ReportBuilderTemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Cascade)
   title             String
   description       String?
+  userNotes         String?                  @db.Text
   outputLocale      String                   @default("en")
   status            ProjectReportStatus      @default(DRAFT)
   visibility        ProjectReportVisibility  @default(INTERNAL)
