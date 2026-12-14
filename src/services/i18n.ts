@@ -6,6 +6,7 @@ const resources = {
     translation: {
       "dashboard": "Dashboard",
       "skip_to_main": "Skip to main content",
+      "return_to_navigation": "Return to main navigation",
       "search_content": "Search projects, tasks, clients, and findings",
       "close_search": "Close search",
       "back_to_project": "Back to project",
@@ -792,6 +793,7 @@ const resources = {
     translation: {
       "dashboard": "لوحة التحكم",
       "skip_to_main": "تجاوز إلى المحتوى الرئيسي",
+      "return_to_navigation": "العودة إلى قائمة التنقل الرئيسية",
       "search_content": "البحث في المشاريع والمهام والعملاء والنتائج",
       "close_search": "إغلاق البحث",
       "back_to_project": "العودة إلى المشروع",

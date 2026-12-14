@@ -83,6 +83,23 @@ export const Layout: React.FC = () => {
   const mainRef = useRef<HTMLElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const focusNavigationOnOpenRef = useRef(false);
+
+  function focusCurrentNavigationLink() {
+    const link = document.querySelector<HTMLElement>(
+      '#primary-navigation a[aria-current="page"]'
+    ) || document.querySelector<HTMLElement>('#primary-navigation a[href]');
+    link?.focus();
+  }
+
+  const returnToNavigation = () => {
+    if (isDesktop) {
+      focusCurrentNavigationLink();
+      return;
+    }
+    focusNavigationOnOpenRef.current = true;
+    setSidebarOpen(true);
+  };
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
@@ -110,7 +127,13 @@ export const Layout: React.FC = () => {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (isSidebarOpen) sidebarCloseButtonRef.current?.focus();
+    if (!isSidebarOpen) return;
+    if (focusNavigationOnOpenRef.current) {
+      focusNavigationOnOpenRef.current = false;
+      window.requestAnimationFrame(() => focusCurrentNavigationLink());
+      return;
+    }
+    sidebarCloseButtonRef.current?.focus();
   }, [isSidebarOpen]);
 
   useEffect(() => {
@@ -258,7 +281,7 @@ export const Layout: React.FC = () => {
           mainRef.current?.focus();
           mainRef.current?.scrollIntoView?.({ block: 'start' });
         }}
-        inert={!isDesktop && isSidebarOpen ? true : undefined}
+        inert={!isDesktop && isSidebarOpen ? '' as any : undefined}
         className="fixed left-4 top-4 z-[200] -translate-y-24 rounded-lg bg-cyan-700 px-4 py-3 font-bold text-white shadow-lg focus:translate-y-0 rtl:left-auto rtl:right-4"
       >
         {t('skip_to_main')}
@@ -275,7 +298,7 @@ export const Layout: React.FC = () => {
       )}
 
       {/* Sidebar */}
-      <aside id="workspace-sidebar" aria-label={t('workspace_sidebar')} role={!isDesktop && isSidebarOpen ? 'dialog' : undefined} aria-modal={!isDesktop && isSidebarOpen ? true : undefined} inert={!isDesktop && !isSidebarOpen ? true : undefined} className={`
+      <aside id="workspace-sidebar" aria-label={t('workspace_sidebar')} role={!isDesktop && isSidebarOpen ? 'dialog' : undefined} aria-modal={!isDesktop && isSidebarOpen ? true : undefined} inert={!isDesktop && !isSidebarOpen ? '' as any : undefined} className={`
         fixed lg:static inset-y-0 start-0 z-50 ${isCollapsed ? 'w-20' : 'w-72'}
         bg-white dark:bg-slate-900 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800
         transform transition-all duration-300 lg:transform-none flex flex-col shadow-xl lg:shadow-none
@@ -386,7 +409,7 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
-        <header inert={!isDesktop && isSidebarOpen ? true : undefined} aria-label={t('application_header')} className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 backdrop-blur-md flex items-center justify-between px-6 shadow-sm">
+        <header inert={!isDesktop && isSidebarOpen ? '' as any : undefined} aria-label={t('application_header')} className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50 backdrop-blur-md flex items-center justify-between px-6 shadow-sm">
           <button ref={mobileMenuButtonRef} type="button" onClick={() => setSidebarOpen(true)} aria-label={t('open_navigation')} aria-expanded={isSidebarOpen} aria-controls="primary-navigation" className="lg:hidden text-slate-400 mr-4">
             <Menu aria-hidden="true" />
           </button>
@@ -443,8 +466,15 @@ export const Layout: React.FC = () => {
           </div>
         </header>
 
-        <main id="main-content" ref={mainRef} inert={!isDesktop && isSidebarOpen ? true : undefined} tabIndex={-1} aria-label={t('main_content')} className="flex-1 w-full min-w-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+        <main id="main-content" ref={mainRef} inert={!isDesktop && isSidebarOpen ? '' as any : undefined} tabIndex={-1} aria-label={t('main_content')} className="flex-1 w-full min-w-0 overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
           <div className="w-full px-6 py-6 space-y-8 animate-in fade-in duration-500">
+            <button
+              type="button"
+              onClick={returnToNavigation}
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-cyan-700 focus:px-4 focus:py-3 focus:font-bold focus:text-white focus:shadow-lg rtl:focus:left-auto rtl:focus:right-4"
+            >
+              {t('return_to_navigation')}
+            </button>
             <Outlet />
           </div>
         </main>
