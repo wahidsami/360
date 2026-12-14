@@ -14,7 +14,9 @@ import { NotificationsDrawer } from './NotificationsDrawer';
 import { OnboardingWizard } from './OnboardingWizard';
 import { ChangelogModal } from './ChangelogModal';
 import { SemanticBrowser } from './accessibility/SemanticBrowser';
+import { SpokenGuidanceBridge } from './accessibility/SpokenGuidanceBridge';
 import { api } from '../services/api';
+import { speechGuidance } from '../accessibility/speechGuidance';
 
 const API_WS_URL = import.meta.env.VITE_API_URL || '';
 
@@ -131,6 +133,14 @@ export const Layout: React.FC = () => {
   useEffect(() => {
     setSemanticBrowserOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const heading = mainRef.current?.querySelector<HTMLElement>('h1');
+      speechGuidance.navigationChanged(heading?.innerText?.trim() || heading?.textContent?.trim() || t('main_content'), i18n.language);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, i18n.language]);
 
   useEffect(() => {
     if (!isSidebarOpen) return;
@@ -506,6 +516,7 @@ export const Layout: React.FC = () => {
         onClose={() => setSemanticBrowserOpen(false)}
         onReturnToNavigation={returnToNavigation}
       />
+      <SpokenGuidanceBridge language={i18n.language} />
     </div>
   );
 };

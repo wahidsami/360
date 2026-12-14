@@ -1,10 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SemanticBrowser } from './SemanticBrowser';
 import i18n from '../../services/i18n';
 import { syncDocumentLocale } from '../../services/documentLocale';
+import { speechGuidance } from '../../accessibility/speechGuidance';
 
 const SemanticBrowserHarness = () => {
   const [open, setOpen] = useState(false);
@@ -36,7 +37,7 @@ describe('SemanticBrowser', () => {
     const previousContext = screen.getByRole('button', { name: 'Previous browsing context' });
     previousContext.focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByRole('button', { name: 'Explore Card or summary Client overview' })).not.toBeNull();
+    await waitFor(() => expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') || button.textContent?.trim())).toContain('Explore Card or summary Client overview'));
     const focusCard = screen.getByRole('button', { name: 'Focus on page Card or summary Client overview' });
     focusCard.focus();
     await user.keyboard('{Enter}');
@@ -73,6 +74,35 @@ describe('SemanticBrowser', () => {
     } finally {
       await i18n.changeLanguage('en');
       syncDocumentLocale('en');
+    }
+  });
+
+  it('explains browser speech limitations and disables unavailable output controls', async () => {
+    const user = userEvent.setup();
+    render(<SemanticBrowserHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+
+    expect(await screen.findByText('Spoken guidance is not supported by this browser.')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Start reading' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Mute spoken guidance' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('starts page and selected-item reading from the Phase 2 semantic results', async () => {
+    const stateSpy = vi.spyOn(speechGuidance, 'getSnapshot').mockReturnValue({
+      supported: true, muted: false, sessionActive: false, speaking: false, paused: false, queued: 0, voicesAvailable: 1,
+    });
+    const readSpy = vi.spyOn(speechGuidance, 'read').mockReturnValue(true);
+    const user = userEvent.setup();
+    try {
+      render(<SemanticBrowserHarness />);
+      await user.click(screen.getByRole('button', { name: 'Open page explorer' }));
+      await user.click(screen.getByRole('button', { name: 'Start reading' }));
+      expect(readSpy).toHaveBeenLastCalledWith(expect.stringContaining('Client overview'), 'en');
+      await user.click(screen.getByRole('button', { name: 'Read aloud Card or summary Client overview' }));
+      expect(readSpy).toHaveBeenLastCalledWith(expect.stringContaining('Three active projects'), 'en');
+    } finally {
+      readSpy.mockRestore();
+      stateSpy.mockRestore();
     }
   });
 });
