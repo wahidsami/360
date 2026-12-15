@@ -19,20 +19,31 @@ export const MyWork: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all');
 
   useEffect(() => {
-    if (user) loadData();
-  }, [user]);
-
-  const loadData = async () => {
-    if (!user) return;
+    let currentIdentity = true;
+    setTasks([]);
+    setProjects([]);
+    setStatusFilter('all');
+    if (!user) {
+      setLoading(false);
+      return () => { currentIdentity = false; };
+    }
     setLoading(true);
-    const [myTasks, allProjects] = await Promise.all([
-        api.tasks.getMyTasks(),
-        api.projects.list()
-    ]);
-    setTasks(myTasks);
-    setProjects(allProjects);
-    setLoading(false);
-  };
+    Promise.all([api.tasks.getMyTasks(), api.projects.list()])
+      .then(([myTasks, allProjects]) => {
+        if (!currentIdentity) return;
+        setTasks(myTasks);
+        setProjects(allProjects);
+      })
+      .catch(() => {
+        if (!currentIdentity) return;
+        setTasks([]);
+        setProjects([]);
+      })
+      .finally(() => {
+        if (currentIdentity) setLoading(false);
+      });
+    return () => { currentIdentity = false; };
+  }, [user?.id]);
 
   const filteredTasks = tasks.filter(t => {
       if (statusFilter === 'all') return true;

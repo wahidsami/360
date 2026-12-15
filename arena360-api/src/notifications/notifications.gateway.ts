@@ -37,7 +37,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
 
   private async resolveSocketUser(client: any): Promise<UserWithRoles | null> {
     if (client.data?.user) {
-      return client.data.user as UserWithRoles;
+      return client.data.user.isActive ? client.data.user as UserWithRoles : null;
     }
 
     const token =
@@ -70,7 +70,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       },
     });
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return null;
     }
 

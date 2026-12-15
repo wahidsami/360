@@ -36,6 +36,18 @@ describe('task service role access', () => {
     expect(prisma.task.findMany.mock.calls[1][0].where.assigneeId).toBe('qa2');
   });
 
+  it('loads My Tasks using only the authenticated User ID and live same-organization projects', async () => {
+    prisma.task.findMany.mockResolvedValue([]);
+    await service.getMyTasks({ ...qa, id: 'qa-a-user-id' });
+    expect(prisma.task.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        assigneeId: 'qa-a-user-id',
+        deletedAt: null,
+        project: { orgId: 'org1', deletedAt: null },
+      },
+    }));
+  });
+
   it('rejects finance task access before querying project or task data', async () => {
     await expect(service.findAll('p1', finance)).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.project.findFirst).not.toHaveBeenCalled();
@@ -68,6 +80,21 @@ describe('task service role access', () => {
     });
     prisma.task.findFirst.mockResolvedValue(null);
     await expect(service.resolveAssignmentNotification('t1', qa)).rejects.toThrow('Assigned task is no longer available');
+  });
+
+  it('resolves a persisted assignment notification against the same stable QA User ID', async () => {
+    prisma.task.findFirst.mockResolvedValue({ id: 'persisted-task', projectId: 'parent-project' });
+    await expect(service.resolveAssignmentNotification('persisted-task', { ...qa, id: 'qa-a-user-id' }))
+      .resolves.toEqual({ taskId: 'persisted-task', projectId: 'parent-project' });
+    expect(prisma.task.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'persisted-task',
+        assigneeId: 'qa-a-user-id',
+        deletedAt: null,
+        project: { orgId: 'org1', deletedAt: null },
+      },
+      select: { id: true, projectId: true },
+    });
   });
 
   it('keeps manager task notification navigation scoped to projects the manager can access', async () => {

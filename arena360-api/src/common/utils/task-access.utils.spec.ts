@@ -6,6 +6,7 @@ describe('task access role policy', () => {
   const qa = { id: 'qa1', role: 'QA' } as any;
   const dev = { id: 'dev1', role: 'DEV' } as any;
   const finance = { id: 'fin1', role: 'FINANCE' } as any;
+  const otherRoles = ['CLIENT_OWNER', 'CLIENT_MANAGER', 'CLIENT_MEMBER', 'VIEWER'].map((role) => ({ id: `${role.toLowerCase()}-1`, role } as any));
 
   it.each([manager, qa, dev])('allows task reading for authorized internal task roles', (user) => {
     expect(() => assertCanReadTasks(user)).not.toThrow();
@@ -21,6 +22,10 @@ describe('task access role policy', () => {
     expect(() => assertCanReadTasks(finance)).toThrow(ForbiddenException);
     expect(() => assertCanManageTasks(qa)).toThrow(ForbiddenException);
     expect(() => assertCanManageTasks(dev)).toThrow(ForbiddenException);
+  });
+
+  it.each(otherRoles)('denies task access to %s by default', (user) => {
+    expect(() => assertCanReadTasks(user)).toThrow(ForbiddenException);
   });
 
   it('allows assigned QA/DEV to update status only', () => {

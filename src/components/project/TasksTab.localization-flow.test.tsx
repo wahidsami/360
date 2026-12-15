@@ -64,6 +64,19 @@ describe('QA task assignment workspace', () => {
     expect(target.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('disambiguates duplicate assignee names with manager-only email labels while submitting User IDs', async () => {
+    const members = [
+      { id: 'member-a', projectId: 'project-1', userId: 'qa-a-user-id', name: 'Scanner', email: 'qa-a@example.test', role: 'QA', isActive: true },
+      { id: 'member-b', projectId: 'project-1', userId: 'qa-b-user-id', name: 'Scanner', email: 'qa-b@example.test', role: 'QA', isActive: true },
+    ] as any;
+    render(<TasksTab projectId="project-1" tasks={[]} milestones={[]} members={members} onUpsert={vi.fn()} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="pm-1" canManageTasks defaultFilter="all" />);
+    fireEvent.click(screen.getByRole('button', { name: /Create task/i }));
+    const assigneeSelect = await screen.findByRole('combobox', { name: 'Assignee' });
+    expect(screen.getByRole('option', { name: 'Scanner · qa-a@example.test' }).getAttribute('value')).toBe('qa-a-user-id');
+    expect(screen.getByRole('option', { name: 'Scanner · qa-b@example.test' }).getAttribute('value')).toBe('qa-b-user-id');
+    expect(assigneeSelect).toBeTruthy();
+  });
+
   it('localizes the assessment target label in Arabic', async () => {
     await i18n.changeLanguage('ar');
     renderTasks('my-tasks', 'https://client.example');

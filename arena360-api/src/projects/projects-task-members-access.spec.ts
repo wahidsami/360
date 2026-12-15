@@ -15,15 +15,15 @@ describe('project team roster task access', () => {
     expect(prisma.projectMember.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns only non-sensitive team fields to an authorized project manager', async () => {
+  it('returns the email disambiguator only to an authorized project manager', async () => {
     prisma.project.findFirst.mockResolvedValue({ id: 'p1', orgId: 'org1' });
     prisma.projectMember.findMany.mockResolvedValue([]);
     await service.getMembers('p1', pm);
     expect(prisma.project.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p1', orgId: 'org1', deletedAt: null } }));
     expect(prisma.projectMember.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { projectId: 'p1', user: { orgId: 'org1' } },
-      select: expect.objectContaining({ user: { select: { id: true, name: true, role: true, isActive: true } } }),
+      select: expect.objectContaining({ user: { select: { id: true, name: true, email: true, role: true, isActive: true } } }),
     }));
-    expect(JSON.stringify(prisma.projectMember.findMany.mock.calls[0][0])).not.toContain('email');
+    expect(prisma.projectMember.findMany.mock.calls[0][0].select.user.select.email).toBe(true);
   });
 });

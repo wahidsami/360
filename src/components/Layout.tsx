@@ -267,6 +267,7 @@ export const Layout: React.FC = () => {
 
   const socketRef = useRef<Socket | null>(null);
   useEffect(() => {
+    let currentIdentity = true;
     if (!user) {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -285,26 +286,39 @@ export const Layout: React.FC = () => {
       });
       socketRef.current = socket;
       socket.on('notification', () => {
-        setNotificationUnreadCount((c) => c + 1);
+        if (currentIdentity) setNotificationUnreadCount((c) => c + 1);
       });
       socket.on('connect_error', () => {
         // Fallback to polling only; count is already loaded
       });
     }, 150);
     return () => {
+      currentIdentity = false;
       window.clearTimeout(t);
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
     };
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
-    loadNotificationCount();
-    const interval = setInterval(loadNotificationCount, 60000);
-    return () => clearInterval(interval);
-  }, []);
+    setNotificationUnreadCount(0);
+    if (!user) return;
+    let currentIdentity = true;
+    const loadCountForCurrentUser = async () => {
+      try {
+        const res = await api.notifications.count();
+        if (currentIdentity) setNotificationUnreadCount((res as { count: number }).count ?? 0);
+      } catch { /* Session invalidation and transient errors are handled by the shared API layer. */ }
+    };
+    void loadCountForCurrentUser();
+    const interval = setInterval(loadCountForCurrentUser, 60000);
+    return () => {
+      currentIdentity = false;
+      clearInterval(interval);
+    };
+  }, [user?.id]);
 
   const toggleLang = () => {
     const newLang = i18n.language === 'en' ? 'ar' : 'en';
@@ -565,6 +579,7 @@ export const Layout: React.FC = () => {
       {/* Portals: rendered at top-level to avoid z-index / stacking context issues */}
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />
       <NotificationsDrawer
+        key={user?.id || 'anonymous'}
         open={notificationDrawerOpen}
         onClose={() => { setNotificationDrawerOpen(false); loadNotificationCount(); }}
       />

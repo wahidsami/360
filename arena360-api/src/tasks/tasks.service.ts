@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
 import { assertCanManageTasks, assertCanReadTasks, assertCanUpdateTask, isTaskManager, taskVisibilityWhere } from '../common/utils/task-access.utils';
@@ -11,6 +11,8 @@ import { normalizeAssessmentTargetUrl } from './assessment-target-url';
 
 @Injectable()
 export class TasksService {
+    private readonly logger = new Logger(TasksService.name);
+
     constructor(
         private prisma: PrismaService,
         private notifications: NotificationsService,
@@ -33,6 +35,23 @@ export class TasksService {
         });
         if (!membership) throw new BadRequestException('Task assignee must be an active member of this project organization');
         return assigneeId;
+    }
+
+    private async notifyTaskAssignee(orgId: string, assigneeId: string, projectId: string, taskId: string, title: string) {
+        try {
+            await this.notifications.create({
+                orgId,
+                userId: assigneeId,
+                type: 'TASK_ASSIGNED',
+                title: 'Task assigned to you',
+                body: title,
+                linkUrl: `/app/projects/${projectId}?tab=tasks&taskId=${taskId}`,
+                entityId: taskId,
+                entityType: 'task',
+            });
+        } catch {
+            this.logger.warn('Task assignment notification delivery failed');
+        }
     }
 
     // List tasks for a project (Scoped by Project access)
@@ -120,17 +139,9 @@ export class TasksService {
                 projectId,
             },
         });
+        // The Prisma write has committed before notification delivery starts.
         if (task.assigneeId && project.orgId) {
-            this.notifications.create({
-                orgId: project.orgId,
-                userId: task.assigneeId,
-                type: 'TASK_ASSIGNED',
-                title: 'Task assigned to you',
-                body: data.title,
-                linkUrl: `/app/projects/${projectId}?tab=tasks&taskId=${task.id}`,
-                entityId: task.id,
-                entityType: 'task',
-            }).catch(() => { });
+            await this.notifyTaskAssignee(project.orgId, task.assigneeId, projectId, task.id, data.title);
         }
         this.sla.startOrUpdateTracker(project.orgId, 'TASK', task.id, { clientId: project.clientId }).catch(() => { });
         const entity = { id: task.id, projectId, title: task.title, status: task.status, assigneeId: task.assigneeId };
@@ -232,18 +243,10 @@ export class TasksService {
                 assignee: { select: { id: true, name: true } }
             }
         });
+        // Do not notify until the assignment update has committed.
         const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { orgId: true, name: true } });
         if (project?.orgId && updateData.assigneeId && updateData.assigneeId !== task.assigneeId) {
-            this.notifications.create({
-                orgId: project.orgId,
-                userId: updateData.assigneeId,
-                type: 'TASK_ASSIGNED',
-                title: 'Task assigned to you',
-                body: task.title,
-                linkUrl: `/app/projects/${projectId}?tab=tasks&taskId=${taskId}`,
-                entityId: taskId,
-                entityType: 'task',
-            }).catch(() => { });
+            await this.notifyTaskAssignee(project.orgId, updateData.assigneeId, projectId, taskId, task.title);
         }
         const entity = {
             ...updated,

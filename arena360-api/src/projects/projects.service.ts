@@ -327,7 +327,7 @@ export class ProjectsService {
                 userId: true,
                 role: true,
                 createdAt: true,
-                user: { select: { id: true, name: true, role: true, isActive: true } },
+                user: { select: { id: true, name: true, email: true, role: true, isActive: true } },
             },
         });
     }

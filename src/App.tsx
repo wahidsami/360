@@ -44,10 +44,15 @@ const AppLoading: React.FC<{ initializing?: boolean }> = ({ initializing = false
 
 // Protected Route Wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, sessionExpired } = useAuth();
   const location = useLocation();
   if (loading) return <AppLoading initializing />;
-  if (!isAuthenticated) return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`} replace />;
+  if (!isAuthenticated) {
+    const query = new URLSearchParams();
+    query.set('returnTo', location.pathname + location.search + location.hash);
+    if (sessionExpired) query.set('reason', 'session-expired');
+    return <Navigate to={`/login?${query.toString()}`} replace />;
+  }
   return <>{children}</>;
 };
 

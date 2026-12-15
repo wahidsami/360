@@ -13,6 +13,7 @@ const Login: React.FC = () => {
   const [searchParams] = useSearchParams();
   const returnToParam = searchParams.get('returnTo');
   const returnTo = returnToParam?.startsWith('/app/evidence/') ? returnToParam : '/app/dashboard';
+  const sessionExpired = searchParams.get('reason') === 'session-expired';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -121,9 +122,9 @@ const Login: React.FC = () => {
             </div>
 
             {/* Error */}
-            {error && (
-              <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-sm text-rose-600 font-medium mb-6 animate-fade-in-up">
-                {error}
+            {(error || sessionExpired) && (
+              <div role="alert" className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-sm text-rose-600 font-medium mb-6 animate-fade-in-up">
+                {error || t('session_expired')}
               </div>
             )}
 

@@ -402,7 +402,7 @@ export const TasksTab: React.FC<TasksTabProps> = ({
                         <div className="space-y-1">
                             {membersLoading ? <p role="status" className="text-sm">{t('task_members_loading')}</p> : membersError ? <p role="alert" className="text-sm">{t('task_members_load_failed')} {onRetryMembers && <button type="button" className="underline" onClick={onRetryMembers}>{t('retry')}</button>}</p> : <Select name="assigneeId" label={t('assignee')} value={selectedTask.assigneeId || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedTask({ ...selectedTask, assigneeId: e.target.value })}>
                                 <option value="">{t('unassigned')}</option>
-                                {members.filter(m => m.isActive !== false && ['SUPER_ADMIN', 'OPS', 'PM', 'DEV', 'QA'].includes(m.role)).map(m => <option key={m.id} value={m.userId}>{m.name}</option>)}
+                                {members.filter(m => m.isActive !== false && ['SUPER_ADMIN', 'OPS', 'PM', 'DEV', 'QA'].includes(m.role)).map(m => <option key={m.id} value={m.userId}>{m.email ? `${m.name} · ${m.email}` : m.name}</option>)}
                             </Select>}
                             {!membersLoading && !membersError && !members.some(m => m.role === 'QA' && m.isActive !== false) && <p className="text-xs text-amber-400">{t('task_assignee_required_member')}</p>}
                         </div>

@@ -3,6 +3,16 @@ import { Client, Project, User, CreateUserResult, ResendInviteResult, Finding, M
 import toast from 'react-hot-toast';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') + '/api';
+export const AUTH_SESSION_INVALIDATED_EVENT = 'arena360:auth-session-invalidated';
+
+const PUBLIC_AUTH_ENDPOINTS = new Set([
+  '/auth/login',
+  '/auth/2fa/verify-login',
+  '/auth/signup-org',
+  '/auth/accept-invite',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+]);
 
 const getAuthHeader = () => {
   const token = localStorage.getItem('auth_token');
@@ -10,6 +20,7 @@ const getAuthHeader = () => {
 };
 
 const fetchApi = async (endpoint: string, options: RequestInit & { silent?: boolean } = {}) => {
+  const tokenAtRequest = localStorage.getItem('auth_token');
   const res = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers: {
@@ -20,8 +31,20 @@ const fetchApi = async (endpoint: string, options: RequestInit & { silent?: bool
   });
 
   if (!res.ok) {
+    const requestPath = endpoint.split('?')[0];
+    if (
+      res.status === 401 &&
+      tokenAtRequest &&
+      !PUBLIC_AUTH_ENDPOINTS.has(requestPath) &&
+      localStorage.getItem('auth_token') === tokenAtRequest
+    ) {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('nebula_auth_token');
+      window.dispatchEvent(new Event(AUTH_SESSION_INVALIDATED_EVENT));
+    }
     const text = await res.text();
-    const error = text ? JSON.parse(text) : {};
+    let error: any = {};
+    try { error = text ? JSON.parse(text) : {}; } catch { /* Preserve the generic API error for non-JSON responses. */ }
     let message = error.message || 'API Error';
     if (Array.isArray(message)) {
       message = message.join(', ');
@@ -820,6 +843,7 @@ export const api = {
         projectId: m.projectId,
         userId: m.userId,
         name: m.user?.name || 'Unknown',
+        email: m.user?.email || '',
         role: m.role,
         isActive: m.user?.isActive !== false,
         joinedAt: m.createdAt
