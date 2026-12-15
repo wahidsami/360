@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanManageTasks } from '../common/utils/task-access.utils';
 import { CreateRecurringTaskDto } from './dto/create-recurring-task.dto';
 import { UpdateRecurringTaskDto } from './dto/update-recurring-task.dto';
 import { TaskPriority } from '@prisma/client';
@@ -11,6 +12,7 @@ export class RecurringTasksService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(projectId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     return this.prisma.recurringTaskTemplate.findMany({
       where: { projectId },
@@ -19,6 +21,7 @@ export class RecurringTasksService {
   }
 
   async findOne(projectId: string, templateId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const template = await this.prisma.recurringTaskTemplate.findFirst({
       where: { id: templateId, projectId },
@@ -28,6 +31,7 @@ export class RecurringTasksService {
   }
 
   async create(projectId: string, user: UserWithRoles, dto: CreateRecurringTaskDto) {
+    assertCanManageTasks(user);
     const project = await this.ensureProjectAccess(projectId, user);
     const priority = (dto.priority?.toUpperCase().replace(/-/g, '_') || 'MEDIUM') as TaskPriority;
     const nextRunAt = dto.nextRunAt ? new Date(dto.nextRunAt) : new Date();
@@ -46,6 +50,7 @@ export class RecurringTasksService {
   }
 
   async update(projectId: string, templateId: string, user: UserWithRoles, dto: UpdateRecurringTaskDto) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const template = await this.prisma.recurringTaskTemplate.findFirst({
       where: { id: templateId, projectId },
@@ -67,6 +72,7 @@ export class RecurringTasksService {
   }
 
   async remove(projectId: string, templateId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const template = await this.prisma.recurringTaskTemplate.findFirst({
       where: { id: templateId, projectId },

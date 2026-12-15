@@ -3,9 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TasksTab } from './TasksTab';
 import i18n from '../../services/i18n';
+import toast from 'react-hot-toast';
 
 vi.mock('../PermissionGate', () => ({ PermissionGate: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../contexts/DialogContext', () => ({ useAppDialog: () => ({ confirm: vi.fn() }) }));
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
 const tasks = [
   { id: 'qa-task', title: 'Audit site', status: 'todo', priority: 'medium', assigneeId: 'qa-user' },
@@ -29,11 +31,30 @@ describe('QA task assignment workspace', () => {
     expect(screen.getByText('Audit site')).toBeTruthy();
     expect(screen.getByText('Review content')).toBeTruthy();
 
-    view.rerender(<TasksTab {...view.props} defaultFilter="my-tasks" />);
+    view.rerender(<TasksTab {...view.props} defaultFilter="my-tasks" canUpdateOwnTasks />);
     await waitFor(() => {
       expect(screen.getByText('Audit site')).toBeTruthy();
       expect(screen.queryByText('Review content')).toBeNull();
     });
+  });
+
+  it('never exposes the all tasks filter to QA and provides a status control', async () => {
+    render(<TasksTab projectId="project-1" tasks={[{ ...tasks[0], assigneeId: 'qa-user' }, tasks[1]]} milestones={[]} members={[]} onUpsert={vi.fn()} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="qa-user" canUpdateOwnTasks defaultFilter="my-tasks" />);
+    expect(screen.queryByRole('button', { name: 'All Tasks' })).toBeNull();
+    expect(screen.queryByText('Review content')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Update status for Audit site' })).toBeTruthy();
+  });
+
+  it('distinguishes unresolved assigned users from unassigned tasks for managers', () => {
+    render(<TasksTab projectId="project-1" tasks={[{ ...tasks[0], assigneeId: 'missing-user' }, { ...tasks[1], id: 'unassigned', assigneeId: null }]} milestones={[]} members={[]} onUpsert={vi.fn()} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="pm-user" canManageTasks defaultFilter="all" />);
+    expect(screen.getByText('Assigned user unavailable')).toBeTruthy();
+    expect(screen.getByText('Unassigned')).toBeTruthy();
+  });
+
+  it('announces Arabic status controls and assignment lookup failures', async () => {
+    await i18n.changeLanguage('ar');
+    render(<TasksTab projectId="project-1" tasks={[tasks[0]]} milestones={[]} members={[]} onUpsert={vi.fn()} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="pm-user" canManageTasks defaultFilter="all" membersError />);
+    expect(screen.getByRole('alert').textContent).toContain('تعذر تحميل أعضاء المشروع');
   });
 
   it('shows the client website as a safe manual assessment target', () => {
@@ -66,8 +87,20 @@ describe('QA task assignment workspace', () => {
   });
 
   it('focuses and reveals a task requested by a task-aware notification', async () => {
-    render(<TasksTab projectId="project-1" tasks={tasks} milestones={[]} members={[]} onUpsert={vi.fn().mockResolvedValue(undefined)} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="qa-user" defaultFilter="my-tasks" canManageTasks={false} canJoinTeam={false} focusTaskId="other-task" />);
-    await waitFor(() => expect(document.activeElement?.id).toBe('project-task-other-task'));
-    expect(screen.getByText('Review content')).toBeTruthy();
+    render(<TasksTab projectId="project-1" tasks={tasks} milestones={[]} members={[]} onUpsert={vi.fn().mockResolvedValue(undefined)} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="qa-user" defaultFilter="my-tasks" canManageTasks={false} canUpdateOwnTasks canJoinTeam={false} focusTaskId="qa-task" />);
+    await waitFor(() => expect(document.activeElement?.id).toBe('project-task-qa-task'));
+    expect(screen.getByText('Audit site')).toBeTruthy();
+  });
+
+  it('reports a refresh failure separately after a successful task save', async () => {
+    const onUpsert = vi.fn().mockResolvedValue({ refreshFailed: true });
+    render(<TasksTab projectId="project-1" tasks={[]} milestones={[]} members={[]} onUpsert={onUpsert} onDelete={vi.fn()} onMove={vi.fn()} onJoin={vi.fn()} currentUserId="pm-user" canManageTasks />);
+    fireEvent.click(screen.getByRole('button', { name: /create task/i }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New task' } });
+    const buttons = screen.getAllByRole('button', { name: /create task/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(onUpsert).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('Task saved, but the list could not refresh. Retry to load the latest tasks.');
   });
 });

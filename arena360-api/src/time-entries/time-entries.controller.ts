@@ -12,8 +12,8 @@ export class TimeEntriesController {
   constructor(private readonly timeEntriesService: TimeEntriesService) {}
 
   @Post('projects/:projectId/time-entries')
-  create(@Request() req: { user: { id: string; orgId: string } }, @Param('projectId') projectId: string, @Body() body: { taskId: string; minutes: number; date: string; billable?: boolean; note?: string }) {
-    return this.timeEntriesService.create(projectId, req.user.id, req.user.orgId, body);
+  create(@Request() req: { user: any }, @Param('projectId') projectId: string, @Body() body: { taskId: string; minutes: number; date: string; billable?: boolean; note?: string }) {
+    return this.timeEntriesService.create(projectId, req.user, body);
   }
 
   @Get('projects/:projectId/time-entries')
@@ -27,17 +27,17 @@ export class TimeEntriesController {
   }
 
   @Get('time-entries/my')
-  findMy(@Request() req: { user: { id: string; orgId: string } }, @Query('from') from: string, @Query('to') to: string) {
-    return this.timeEntriesService.findByUser(req.user.id, req.user.orgId, from, to);
+  findMy(@Request() req: { user: any }, @Query('from') from: string, @Query('to') to: string) {
+    return this.timeEntriesService.findByUser(req.user, from, to);
   }
 
   @Patch('projects/:projectId/time-entries/:entryId')
-  update(@Request() req: { user: { id: string; orgId: string } }, @Param('projectId') projectId: string, @Param('entryId') entryId: string, @Body() body: any) {
-    return this.timeEntriesService.update(projectId, entryId, req.user.id, req.user.orgId, body);
+  update(@Request() req: { user: any }, @Param('projectId') projectId: string, @Param('entryId') entryId: string, @Body() body: any) {
+    return this.timeEntriesService.update(projectId, entryId, req.user, body);
   }
 
   @Delete('projects/:projectId/time-entries/:entryId')
-  delete(@Request() req: { user: { id: string; orgId: string } }, @Param('projectId') projectId: string, @Param('entryId') entryId: string) {
-    return this.timeEntriesService.delete(projectId, entryId, req.user.id, req.user.orgId);
+  delete(@Request() req: { user: any }, @Param('projectId') projectId: string, @Param('entryId') entryId: string) {
+    return this.timeEntriesService.delete(projectId, entryId, req.user);
   }
 }

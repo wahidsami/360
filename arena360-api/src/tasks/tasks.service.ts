@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanManageTasks, assertCanReadTasks, assertCanUpdateTask, taskVisibilityWhere } from '../common/utils/task-access.utils';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AutomationService } from '../automation/automation.service';
 import { AutomationTriggerEntity, AutomationTriggerEvent } from '@prisma/client';
@@ -35,6 +36,7 @@ export class TasksService {
 
     // List tasks for a project (Scoped by Project access)
     async findAll(projectId: string, user: UserWithRoles) {
+        const visibilityWhere = taskVisibilityWhere(user);
         // Verify project exists and user has access
         const project = await this.prisma.project.findFirst({
             where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null }
@@ -44,11 +46,12 @@ export class TasksService {
         return this.prisma.task.findMany({
             where: { 
                 projectId, 
-                deletedAt: null 
+                deletedAt: null,
+                ...visibilityWhere,
             },
             include: {
                 assignee: {
-                    select: { id: true, name: true, email: true, avatar: true }
+                    select: { id: true, name: true }
                 },
                 milestone: true,
                 sprint: true,
@@ -62,6 +65,7 @@ export class TasksService {
 
     // Create Task
     async create(projectId: string, user: UserWithRoles, dto: any) {
+        assertCanManageTasks(user);
         const project = await this.prisma.project.findFirst({
             where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null }
         });
@@ -166,6 +170,7 @@ export class TasksService {
             }
         });
         if (!task) throw new NotFoundException('Task not found');
+        assertCanUpdateTask(user, task, dto);
 
         const data: any = { ...dto };
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
@@ -275,6 +280,7 @@ export class TasksService {
 
     // Delete Task (Soft Delete)
     async delete(projectId: string, taskId: string, user: UserWithRoles) {
+        assertCanManageTasks(user);
         const task = await this.prisma.task.findFirst({
             where: {
                 id: taskId,
@@ -293,6 +299,7 @@ export class TasksService {
 
     // My Work: Aggregated tasks assigned to me, across allowed projects
     async getMyTasks(user: UserWithRoles) {
+        assertCanReadTasks(user);
         return this.prisma.task.findMany({
             where: {
                 assigneeId: user.id,
@@ -302,12 +309,13 @@ export class TasksService {
                     deletedAt: null,
                 },
             },
-            include: { project: true },
+            include: { project: { select: { id: true, name: true } } },
         });
     }
 
     // Task dependencies (for Gantt/timeline)
     async getDependencies(projectId: string, user: UserWithRoles) {
+        assertCanManageTasks(user);
         const project = await this.prisma.project.findFirst({
             where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null },
         });
@@ -322,6 +330,7 @@ export class TasksService {
     }
 
     async addDependency(projectId: string, user: UserWithRoles, predecessorTaskId: string, successorTaskId: string) {
+        assertCanManageTasks(user);
         const project = await this.prisma.project.findFirst({
             where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null },
         });
@@ -351,6 +360,7 @@ export class TasksService {
     }
 
     async removeDependency(projectId: string, dependencyId: string, user: UserWithRoles) {
+        assertCanManageTasks(user);
         const dep = await this.prisma.taskDependency.findFirst({
             where: { id: dependencyId, projectId },
         });

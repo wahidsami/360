@@ -26,7 +26,7 @@ export const MyWork: React.FC = () => {
     if (!user) return;
     setLoading(true);
     const [myTasks, allProjects] = await Promise.all([
-        api.tasks.getMyTasks(user.id),
+        api.tasks.getMyTasks(),
         api.projects.list()
     ]);
     setTasks(myTasks);

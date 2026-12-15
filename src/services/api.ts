@@ -814,20 +814,16 @@ export const api = {
       }
     },
     getMembers: async (projectId: string): Promise<ProjectMember[]> => {
-      try {
-        const members = await fetchApi(`/projects/${projectId}/members`);
-        return (members || []).map((m: any) => ({
-          id: m.id,
-          projectId: m.projectId,
-          userId: m.userId,
-          name: m.user?.name || 'Unknown',
-          role: m.role,
-          isActive: m.user?.isActive !== false,
-          joinedAt: m.createdAt
-        }));
-      } catch (e) {
-        return [];
-      }
+      const members = await fetchApi(`/projects/${projectId}/members`);
+      return (members || []).map((m: any) => ({
+        id: m.id,
+        projectId: m.projectId,
+        userId: m.userId,
+        name: m.user?.name || 'Unknown',
+        role: m.role,
+        isActive: m.user?.isActive !== false,
+        joinedAt: m.createdAt
+      }));
     },
     addMember: async (projectId: string, userId: string, role: Role): Promise<ProjectMember> => {
       return fetchApi(`/projects/${projectId}/members`, {
@@ -1048,7 +1044,7 @@ export const api = {
   },
 
   tasks: {
-    getMyTasks: async (userId: string): Promise<Task[]> => {
+    getMyTasks: async (): Promise<Task[]> => {
       const tasks = await fetchApi('/tasks/my');
       return (tasks || []).map(normalizeTask);
     }

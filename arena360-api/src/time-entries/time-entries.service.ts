@@ -1,24 +1,27 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanManageTasks, assertCanReadTasks, isTaskAssignee, isTaskManager } from '../common/utils/task-access.utils';
+import { ScopeUtils } from '../common/utils/scope.utils';
 
 @Injectable()
 export class TimeEntriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(projectId: string, userId: string, orgId: string, data: { taskId: string; minutes: number; date: string; billable?: boolean; note?: string }) {
+  async create(projectId: string, user: UserWithRoles, data: { taskId: string; minutes: number; date: string; billable?: boolean; note?: string }) {
+    assertCanManageTasks(user);
     const task = await this.prisma.task.findFirst({
-      where: { id: data.taskId, projectId, deletedAt: null },
+      where: { id: data.taskId, projectId, deletedAt: null, project: ScopeUtils.projectScope(user), ...(isTaskManager(user) ? {} : { assigneeId: user.id }) },
       include: { project: { select: { orgId: true } } },
     });
-    if (!task || task.project.orgId !== orgId) throw new NotFoundException('Task not found');
+    if (!task || task.project.orgId !== user.orgId) throw new NotFoundException('Task not found');
     const date = new Date(data.date);
     if (isNaN(date.getTime())) throw new ForbiddenException('Invalid date');
     return this.prisma.timeEntry.create({
       data: {
-        orgId,
+        orgId: user.orgId,
         taskId: data.taskId,
-        userId,
+        userId: user.id,
         minutes: data.minutes,
         date,
         billable: data.billable ?? true,
@@ -28,23 +31,25 @@ export class TimeEntriesService {
   }
 
   async findByTask(projectId: string, taskId: string, user: UserWithRoles) {
+    assertCanReadTasks(user);
     const task = await this.prisma.task.findFirst({
-      where: { id: taskId, projectId, project: { orgId: user.orgId } },
+      where: { id: taskId, projectId, deletedAt: null, project: ScopeUtils.projectScope(user), ...(isTaskManager(user) ? {} : { assigneeId: user.id }) },
     });
     if (!task) throw new NotFoundException('Task not found');
     return this.prisma.timeEntry.findMany({
-      where: { taskId },
+      where: { taskId, ...(isTaskAssignee(user) ? { userId: user.id } : {}) },
       orderBy: { date: 'desc' },
       include: { user: { select: { id: true, name: true } } },
     });
   }
 
   async findByProject(projectId: string, user: UserWithRoles, from?: string, to?: string) {
+    assertCanReadTasks(user);
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, orgId: user.orgId },
+      where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null },
     });
     if (!project) throw new NotFoundException('Project not found');
-    const where: any = { task: { projectId } };
+    const where: any = { task: { projectId, ...(isTaskManager(user) ? {} : { assigneeId: user.id }) }, ...(isTaskAssignee(user) ? { userId: user.id } : {}) };
     if (from || to) {
       where.date = {};
       if (from) where.date.gte = new Date(from);
@@ -57,8 +62,9 @@ export class TimeEntriesService {
     });
   }
 
-  async findByUser(userId: string, orgId: string, from?: string, to?: string) {
-    const where: any = { userId, orgId };
+  async findByUser(user: UserWithRoles, from?: string, to?: string) {
+    assertCanReadTasks(user);
+    const where: any = { userId: user.id, orgId: user.orgId, task: { project: { ...ScopeUtils.projectScope(user), deletedAt: null }, ...(isTaskAssignee(user) ? { assigneeId: user.id } : {}) } };
     if (from || to) {
       where.date = {};
       if (from) where.date.gte = new Date(from);
@@ -71,9 +77,10 @@ export class TimeEntriesService {
     });
   }
 
-  async update(projectId: string, entryId: string, userId: string, orgId: string, data: { minutes?: number; date?: string; billable?: boolean; note?: string }) {
+  async update(projectId: string, entryId: string, user: UserWithRoles, data: { minutes?: number; date?: string; billable?: boolean; note?: string }) {
+    assertCanManageTasks(user);
     const entry = await this.prisma.timeEntry.findFirst({
-      where: { id: entryId, userId, orgId, task: { projectId } },
+      where: { id: entryId, userId: user.id, orgId: user.orgId, task: { projectId, ...(isTaskManager(user) ? {} : { assigneeId: user.id }), project: ScopeUtils.projectScope(user) } },
     });
     if (!entry) throw new NotFoundException('Time entry not found');
     const updateData: any = {};
@@ -87,9 +94,10 @@ export class TimeEntriesService {
     });
   }
 
-  async delete(projectId: string, entryId: string, userId: string, orgId: string) {
+  async delete(projectId: string, entryId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     const entry = await this.prisma.timeEntry.findFirst({
-      where: { id: entryId, userId, orgId, task: { projectId } },
+      where: { id: entryId, userId: user.id, orgId: user.orgId, task: { projectId, ...(isTaskManager(user) ? {} : { assigneeId: user.id }), project: ScopeUtils.projectScope(user) } },
     });
     if (!entry) throw new NotFoundException('Time entry not found');
     return this.prisma.timeEntry.delete({ where: { id: entryId } });

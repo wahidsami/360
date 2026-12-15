@@ -12,17 +12,17 @@ export class PermissionsService {
             'reports', 'team', 'files'],
 
         [Role.DEV]: ['overview', 'discussions', 'tasks', 'milestones', 'updates',
-            'reports', 'team', 'files'],
+            'reports', 'files'],
 
         [Role.QA]: ['overview', 'discussions', 'tasks', 'milestones', 'updates',
-            'reports', 'team', 'files'],
+            'reports', 'files'],
 
         [Role.FINANCE]: ['overview', 'reports', 'files', 'activity'],
 
-        [Role.CLIENT_OWNER]: ['overview', 'discussions', 'tasks', 'milestones', 'updates', 'reports', 'files'],
-        [Role.CLIENT_MANAGER]: ['overview', 'discussions', 'tasks', 'milestones', 'updates', 'reports', 'files'],
-        [Role.CLIENT_MEMBER]: ['overview', 'discussions', 'tasks', 'milestones', 'updates', 'reports', 'files'],
-        [Role.VIEWER]: ['overview', 'discussions', 'tasks', 'milestones', 'updates', 'reports', 'files']
+        [Role.CLIENT_OWNER]: ['overview', 'discussions', 'milestones', 'updates', 'reports', 'files'],
+        [Role.CLIENT_MANAGER]: ['overview', 'discussions', 'milestones', 'updates', 'reports', 'files'],
+        [Role.CLIENT_MEMBER]: ['overview', 'discussions', 'milestones', 'updates', 'reports', 'files'],
+        [Role.VIEWER]: ['overview', 'discussions', 'milestones', 'updates', 'reports', 'files']
     };
 
     private static readonly DEFAULT_LANDING: Record<string, string> = {
@@ -70,7 +70,7 @@ export class PermissionsService {
             canAssignFinding: [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.QA].includes(role),
 
             // Task Permissions
-            canCreateTask: [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.DEV, Role.QA].includes(role),
+            canCreateTask: [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(role),
             canUpdateOwnTask: [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.DEV, Role.QA].includes(role),
             canUpdateAnyTask: [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(role),
             canDeleteTask: [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(role),
@@ -94,5 +94,17 @@ export class PermissionsService {
 
     static canViewAllProjects(role: Role): boolean {
         return [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.FINANCE].includes(role);
+    }
+
+    static canReadTasks(role: Role): boolean {
+        return [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.QA, Role.DEV].includes(role);
+    }
+
+    static canManageTasks(role: Role): boolean {
+        return [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(role);
+    }
+
+    static canUpdateOwnTask(role: Role): boolean {
+        return [Role.QA, Role.DEV].includes(role);
     }
 }

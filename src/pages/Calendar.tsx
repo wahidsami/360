@@ -20,7 +20,7 @@ export const Calendar: React.FC = () => {
     if (user) {
       setLoading(true);
       api.tasks
-        .getMyTasks(user.id)
+        .getMyTasks()
         .then(setTasks)
         .catch(() => setTasks([]))
         .finally(() => setLoading(false));

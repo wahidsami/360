@@ -28,7 +28,7 @@ describe('project report task association', () => {
     prisma.task.findFirst.mockResolvedValue(null);
     await expect(service.createProjectReport('project-1', qa, { ...dto, taskId: 'other-task' })).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.task.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'other-task', projectId: 'project-1', deletedAt: null, project: { orgId: 'org-1' } },
+      where: { id: 'other-task', projectId: 'project-1', deletedAt: null, project: { orgId: 'org-1' }, assigneeId: 'qa-1' },
     }));
   });
 

@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { GlobalRole } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanManageTasks, isTaskManager, isTaskAssignee } from '../common/utils/task-access.utils';
 import { ActivityService } from '../activity/activity.service';
 
 @Injectable()
@@ -276,18 +278,46 @@ export class ProjectsService {
     }
 
     // --- Membership ---
-    async getMembers(projectId: string) {
+    async getMembers(projectId: string, user: UserWithRoles) {
+        assertCanManageTasks(user);
+        const project = await this.prisma.project.findFirst({
+            where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null },
+            select: { id: true, orgId: true },
+        });
+        if (!project) throw new NotFoundException('Project not found');
         return this.prisma.projectMember.findMany({
-            where: { projectId },
-            include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } }
+            where: { projectId, user: { orgId: project.orgId } },
+            select: {
+                id: true,
+                projectId: true,
+                userId: true,
+                role: true,
+                createdAt: true,
+                user: { select: { id: true, name: true, role: true, isActive: true } },
+            },
         });
     }
 
-    async addMember(projectId: string, userId: string, role: any) {
-        const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    private async requireTeamManagerProject(projectId: string, actor: UserWithRoles) {
+        assertCanManageTasks(actor);
+        const project = await this.prisma.project.findFirst({
+            where: { id: projectId, ...ScopeUtils.projectScope(actor), deletedAt: null },
+        });
         if (!project) throw new NotFoundException('Project not found');
+        return project;
+    }
 
-        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    private validateProjectMemberRole(role: unknown): asserts role is GlobalRole {
+        if (typeof role !== 'string' || !Object.values(GlobalRole).includes(role as GlobalRole)) {
+            throw new BadRequestException('Invalid project member role');
+        }
+    }
+
+    async addMember(projectId: string, userId: string, role: unknown, actor: UserWithRoles) {
+        const project = await this.requireTeamManagerProject(projectId, actor);
+        this.validateProjectMemberRole(role);
+
+        const user = await this.prisma.user.findFirst({ where: { id: userId, orgId: project.orgId, isActive: true } });
         if (!user) throw new NotFoundException('User not found');
 
         // Check if already exists
@@ -311,10 +341,12 @@ export class ProjectsService {
         });
     }
 
-    async updateMemberRole(projectId: string, userId: string, role: any) {
+    async updateMemberRole(projectId: string, userId: string, role: unknown, actor: UserWithRoles) {
+        const project = await this.requireTeamManagerProject(projectId, actor);
+        this.validateProjectMemberRole(role);
         // Find exact record
         const member = await this.prisma.projectMember.findFirst({
-            where: { projectId, userId }
+            where: { projectId, userId, user: { orgId: project.orgId } }
         });
 
         if (!member) throw new NotFoundException('Member not found in project');
@@ -333,9 +365,10 @@ export class ProjectsService {
         });
     }
 
-    async removeMember(projectId: string, userId: string) {
+    async removeMember(projectId: string, userId: string, actor: UserWithRoles) {
+        const project = await this.requireTeamManagerProject(projectId, actor);
         const member = await this.prisma.projectMember.findFirst({
-            where: { projectId, userId }
+            where: { projectId, userId, user: { orgId: project.orgId } }
         });
 
         if (member) {
@@ -349,14 +382,14 @@ export class ProjectsService {
     }
 
     async getReadiness(id: string, user: UserWithRoles) {
-        const project = await this.prisma.project.findUnique({
-            where: { id },
+        const project = await this.prisma.project.findFirst({
+            where: { id, ...ScopeUtils.projectScope(user), deletedAt: null },
             include: {
                 client: true,
-                members: true,
+                members: isTaskManager(user) ? true : { where: { userId: user.id } },
                 milestones: true,
-                tasks: true,
-                taskDependencies: true,
+                tasks: { where: { deletedAt: null, ...(isTaskManager(user) ? {} : isTaskAssignee(user) ? { assigneeId: user.id } : { id: '__no_task_access__' }) } },
+                taskDependencies: isTaskManager(user) ? true : { where: { predecessor: { assigneeId: user.id }, successor: { assigneeId: user.id } } },
                 updates: true,
                 files: true,
                 findings: true,
@@ -616,13 +649,13 @@ export class ProjectsService {
     }
 
     async getMetrics(id: string, user: UserWithRoles) {
-        const project = await this.prisma.project.findUnique({
-            where: { id },
+        const project = await this.prisma.project.findFirst({
+            where: { id, ...ScopeUtils.projectScope(user), deletedAt: null },
             include: {
                 invoices: true,
                 contracts: true,
-                members: { include: { user: true } },
-                tasks: true,
+                members: { where: isTaskManager(user) ? {} : { userId: user.id }, include: { user: { select: { id: true, name: true } } } },
+                tasks: { where: { deletedAt: null, ...(isTaskManager(user) ? {} : isTaskAssignee(user) ? { assigneeId: user.id } : { id: '__no_task_access__' }) } },
                 findings: true
             }
         });

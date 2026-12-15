@@ -3,6 +3,8 @@ import { CustomFieldEntityType } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { UserWithRoles } from '../common/utils/scope.utils';
 import { CreateCustomFieldDefDto, UpdateCustomFieldDefDto } from './dto/custom-field-def.dto';
+import { assertCanManageTasks, assertCanReadTasks, isTaskManager } from '../common/utils/task-access.utils';
+import { ScopeUtils } from '../common/utils/scope.utils';
 
 @Injectable()
 export class CustomFieldsService {
@@ -91,6 +93,7 @@ export class CustomFieldsService {
     values: Record<string, string | number | boolean | null>,
   ) {
     await this.ensureOrg(orgId, user);
+    if (entityType === 'TASK') assertCanManageTasks(user);
     await this.ensureEntityAccess(orgId, entityType, entityId, user);
     const defs = await this.prisma.customFieldDef.findMany({
       where: { orgId, entityType },
@@ -130,8 +133,9 @@ export class CustomFieldsService {
       return;
     }
     if (entityType === 'TASK') {
+      assertCanReadTasks(user);
       const task = await this.prisma.task.findFirst({
-        where: { id: entityId },
+        where: { id: entityId, deletedAt: null, project: ScopeUtils.projectScope(user), ...(isTaskManager(user) ? {} : { assigneeId: user.id }) },
         include: { project: true },
       });
       if (!task || task.project.orgId !== orgId) throw new NotFoundException('Task not found');

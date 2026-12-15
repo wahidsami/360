@@ -4,6 +4,8 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { GlobalRole } from '@prisma/client';
+import { Roles } from '../common/decorators/roles.decorator';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('projects')
@@ -57,22 +59,26 @@ export class ProjectsController {
 
     // --- Members ---
     @Get(':id/members')
-    getMembers(@Param('id') id: string) {
-        return this.projectsService.getMembers(id);
+    @Roles(GlobalRole.SUPER_ADMIN, GlobalRole.OPS, GlobalRole.PM)
+    getMembers(@Request() req: any, @Param('id') id: string) {
+        return this.projectsService.getMembers(id, req.user);
     }
 
     @Post(':id/members')
-    addMember(@Param('id') id: string, @Body() body: { userId: string, role: any }) {
-        return this.projectsService.addMember(id, body.userId, body.role);
+    @Roles(GlobalRole.SUPER_ADMIN, GlobalRole.OPS, GlobalRole.PM)
+    addMember(@Request() req: any, @Param('id') id: string, @Body() body: { userId: string, role: any }) {
+        return this.projectsService.addMember(id, body.userId, body.role, req.user);
     }
 
     @Patch(':id/members/:userId')
-    updateMember(@Param('id') id: string, @Param('userId') userId: string, @Body() body: { role: any }) {
-        return this.projectsService.updateMemberRole(id, userId, body.role);
+    @Roles(GlobalRole.SUPER_ADMIN, GlobalRole.OPS, GlobalRole.PM)
+    updateMember(@Request() req: any, @Param('id') id: string, @Param('userId') userId: string, @Body() body: { role: any }) {
+        return this.projectsService.updateMemberRole(id, userId, body.role, req.user);
     }
 
     @Delete(':id/members/:userId')
-    removeMember(@Param('id') id: string, @Param('userId') userId: string) {
-        return this.projectsService.removeMember(id, userId);
+    @Roles(GlobalRole.SUPER_ADMIN, GlobalRole.OPS, GlobalRole.PM)
+    removeMember(@Request() req: any, @Param('id') id: string, @Param('userId') userId: string) {
+        return this.projectsService.removeMember(id, userId, req.user);
     }
 }

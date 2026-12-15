@@ -45,7 +45,7 @@ export class DashboardService {
 
     async getAdminStats(user: UserWithRoles) {
         // Admin dashboard: internal role only
-        const internalRoles = ['SUPER_ADMIN', 'OPS', 'PM', 'DEV', 'QA'];
+        const internalRoles = ['SUPER_ADMIN', 'OPS', 'PM'];
         if (!internalRoles.includes(user.role)) {
             throw new Error('Admin dashboard is for internal staff only');
         }
@@ -64,7 +64,7 @@ export class DashboardService {
             this.prisma.task.findMany({
                 where: {
                     deletedAt: null,
-                    project: { orgId: user.orgId, deletedAt: null }
+                    project: { ...ScopeUtils.projectScope(user), deletedAt: null }
                 },
                 include: { project: { select: { name: true } } }
             }),
@@ -603,6 +603,11 @@ export class DashboardService {
             throw new Error('Analytics is for internal staff only');
         }
         const orgId = user.orgId;
+        const taskAccessWhere = ['SUPER_ADMIN', 'OPS', 'PM'].includes(user.role)
+            ? { project: { ...ScopeUtils.projectScope(user), deletedAt: null } }
+            : ['DEV', 'QA'].includes(user.role)
+                ? { assigneeId: user.id, project: { ...ScopeUtils.projectScope(user), deletedAt: null } }
+                : { id: '__no_task_access__', project: { ...ScopeUtils.projectScope(user), deletedAt: null } };
 
         const [
             projectsByHealth,
@@ -636,12 +641,12 @@ export class DashboardService {
             }),
             this.prisma.task.groupBy({
                 by: ['assigneeId'],
-                where: { project: { orgId }, deletedAt: null, status: { not: 'DONE' } },
+                where: { ...taskAccessWhere, deletedAt: null, status: { not: 'DONE' } },
                 _count: { id: true },
             }),
             this.prisma.task.count({
                 where: {
-                    project: { orgId },
+                    ...taskAccessWhere,
                     status: 'DONE',
                     updatedAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
                 },
@@ -669,14 +674,14 @@ export class DashboardService {
                 select: { createdAt: true, updatedAt: true },
             }),
             this.prisma.task.count({
-                where: { project: { orgId }, deletedAt: null },
+                where: { ...taskAccessWhere, deletedAt: null },
             }),
             this.prisma.task.count({
-                where: { project: { orgId }, status: 'DONE', deletedAt: null },
+                where: { ...taskAccessWhere, status: 'DONE', deletedAt: null },
             }),
             this.prisma.task.findMany({
                 where: {
-                    project: { orgId },
+                    ...taskAccessWhere,
                     status: 'DONE',
                     deletedAt: null,
                     updatedAt: { gte: new Date(Date.now() - 8 * 7 * 24 * 60 * 60 * 1000) },

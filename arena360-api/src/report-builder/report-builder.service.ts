@@ -355,12 +355,14 @@ export class ReportBuilderService {
 
   private async ensureProjectReportAccess(reportId: string, user: UserWithRoles) {
     const isClientUser = this.isClientUser(user.role);
+    if (user.role === 'DEV') throw new ForbiddenException('Developer accounts cannot access project assessment reports');
     const report = await this.prisma.projectReport.findFirst({
       where: {
         id: reportId,
         deletedAt: null,
         orgId: user.orgId,
         project: ScopeUtils.projectScope(user),
+        ...(user.role === 'QA' && { task: { assigneeId: user.id, deletedAt: null } }),
         ...(isClientUser && {
           status: 'PUBLISHED',
           visibility: 'CLIENT',
@@ -2277,6 +2279,7 @@ export class ReportBuilderService {
   }
 
   async listProjectReports(projectId: string, user: UserWithRoles) {
+    if (user.role === 'DEV') throw new ForbiddenException('Developer accounts cannot access project assessment reports');
     await this.ensureProjectAccess(projectId, user);
     const isClientUser = this.isClientUser(user.role);
     return this.prisma.projectReport.findMany({
@@ -2284,6 +2287,7 @@ export class ReportBuilderService {
         orgId: user.orgId,
         projectId,
         deletedAt: null,
+        ...(user.role === 'QA' && { task: { assigneeId: user.id, deletedAt: null } }),
         template: {
           code: this.canonicalAccessibilityTemplateCode,
           category: 'ACCESSIBILITY',
@@ -2305,13 +2309,14 @@ export class ReportBuilderService {
   }
 
   async createProjectReport(projectId: string, user: UserWithRoles, dto: CreateProjectReportDto) {
+    if (!['SUPER_ADMIN', 'OPS', 'PM', 'QA'].includes(user.role)) throw new ForbiddenException('Project assessment report creation is not permitted for this role');
     const project = await this.ensureProjectAccess(projectId, user);
     if (user.role === 'QA' && !dto.taskId) {
       throw new BadRequestException('QA-created accessibility reports must be linked to a task');
     }
     if (dto.taskId) {
       const task = await this.prisma.task.findFirst({
-        where: { id: dto.taskId, projectId, deletedAt: null, project: { orgId: user.orgId } },
+        where: { id: dto.taskId, projectId, deletedAt: null, project: { orgId: user.orgId }, ...(user.role === 'QA' ? { assigneeId: user.id } : {}) },
         select: { id: true },
       });
       if (!task) throw new BadRequestException('Selected task must belong to this project and organization');
@@ -2851,10 +2856,12 @@ export class ReportBuilderService {
   }
 
   async listAccessibleProjectReports(user: UserWithRoles) {
+    if (user.role === 'DEV') throw new ForbiddenException('Developer accounts cannot access project assessment reports');
     return this.prisma.projectReport.findMany({
       where: {
         orgId: user.orgId,
         deletedAt: null,
+        ...(user.role === 'QA' && { task: { assigneeId: user.id, deletedAt: null } }),
         template: {
           code: this.canonicalAccessibilityTemplateCode,
           category: 'ACCESSIBILITY',

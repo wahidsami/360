@@ -13,13 +13,13 @@ export class SearchController {
   @Get()
   @ApiOperation({ summary: 'Global search across projects, tasks, clients, findings' })
   async search(
-    @Request() req: { user: { orgId: string } },
+    @Request() req: { user: any },
     @Query('q') q: string,
     @Query('limit') limit?: string,
   ): Promise<SearchResultItem[]> {
     const orgId = req.user?.orgId;
     if (!orgId) return [];
     const limitNum = limit ? Math.min(parseInt(limit, 10) || 20, 50) : 20;
-    return this.searchService.search(orgId, q ?? '', limitNum);
+    return this.searchService.search(req.user, q ?? '', limitNum);
   }
 }

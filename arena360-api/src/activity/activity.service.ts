@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { isTaskAssignee, isTaskManager } from '../common/utils/task-access.utils';
 
 @Injectable()
 export class ActivityService {
@@ -39,8 +40,14 @@ export class ActivityService {
       },
     });
     if (!project) throw new NotFoundException('Project not found');
+    const taskIds = isTaskAssignee(user)
+      ? (await this.prisma.task.findMany({ where: { projectId, assigneeId: user.id, deletedAt: null }, select: { id: true } })).map((task) => task.id)
+      : [];
+    const taskActivityFilter = isTaskManager(user)
+      ? {}
+      : { OR: [{ entityType: { not: 'task' } }, { entityType: 'task', entityId: { in: taskIds } }] };
     const feeds = await this.prisma.activityFeed.findMany({
-      where: { projectId },
+      where: { projectId, ...taskActivityFilter },
       orderBy: { createdAt: 'desc' },
       take: limit,
     });

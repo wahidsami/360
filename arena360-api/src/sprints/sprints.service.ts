@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanManageTasks } from '../common/utils/task-access.utils';
 import { SprintStatus } from '@prisma/client';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class SprintsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(projectId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     return this.prisma.sprint.findMany({
       where: { projectId },
@@ -17,6 +19,7 @@ export class SprintsService {
   }
 
   async findOne(projectId: string, sprintId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const sprint = await this.prisma.sprint.findFirst({
       where: { id: sprintId, projectId },
@@ -27,6 +30,7 @@ export class SprintsService {
   }
 
   async getTasks(projectId: string, sprintId: string | null, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const where: any = { projectId, deletedAt: null };
     if (sprintId === null || sprintId === '') {
@@ -42,6 +46,7 @@ export class SprintsService {
   }
 
   async create(projectId: string, user: UserWithRoles, dto: { name: string; goal?: string; startDate: string; endDate: string; status?: SprintStatus }) {
+    assertCanManageTasks(user);
     await this.ensureProjectAccess(projectId, user);
     const startDate = new Date(dto.startDate);
     const endDate = new Date(dto.endDate);
@@ -61,6 +66,7 @@ export class SprintsService {
   }
 
   async update(projectId: string, sprintId: string, user: UserWithRoles, dto: Partial<{ name: string; goal: string; startDate: string; endDate: string; status: SprintStatus }>) {
+    assertCanManageTasks(user);
     await this.ensureSprintAccess(projectId, sprintId, user);
     const data: any = {};
     if (dto.name != null) data.name = dto.name;
@@ -75,6 +81,7 @@ export class SprintsService {
   }
 
   async remove(projectId: string, sprintId: string, user: UserWithRoles) {
+    assertCanManageTasks(user);
     await this.ensureSprintAccess(projectId, sprintId, user);
     await this.prisma.task.updateMany({ where: { sprintId }, data: { sprintId: null } });
     return this.prisma.sprint.delete({ where: { id: sprintId } });

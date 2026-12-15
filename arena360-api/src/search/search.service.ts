@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
+import { assertCanReadTasks, isTaskManager } from '../common/utils/task-access.utils';
 
 export interface SearchResultItem {
   type: 'project' | 'task' | 'client' | 'finding';
@@ -14,12 +16,32 @@ export interface SearchResultItem {
 export class SearchService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async search(orgId: string, q: string, limit = 20): Promise<SearchResultItem[]> {
+  async search(user: UserWithRoles, q: string, limit = 20): Promise<SearchResultItem[]> {
+    const orgId = user.orgId;
     const term = (q || '').trim();
     if (!term || term.length < 2) return [];
 
     const filter = { contains: term, mode: 'insensitive' as const };
     const results: SearchResultItem[] = [];
+
+    const taskRead = (() => { try { assertCanReadTasks(user); return true; } catch { return false; } })();
+    type SearchTaskRecord = { id: string; title: string; projectId: string; project: { name: string } | null };
+    const taskResultsPromise: Promise<SearchTaskRecord[]> = taskRead
+      ? this.prisma.task.findMany({
+          where: {
+            project: { ...ScopeUtils.projectScope(user), deletedAt: null },
+            deletedAt: null,
+            ...(isTaskManager(user) ? {} : { assigneeId: user.id }),
+            OR: [
+              { title: filter },
+              { description: filter },
+              { labels: { has: term } },
+            ],
+          },
+          take: limit,
+          select: { id: true, title: true, projectId: true, project: { select: { name: true } } },
+        }) as Promise<SearchTaskRecord[]>
+      : Promise.resolve([] as SearchTaskRecord[]);
 
     const [projects, tasks, clients, findings] = await Promise.all([
       this.prisma.project.findMany({
@@ -35,24 +57,7 @@ export class SearchService {
         take: limit,
         select: { id: true, name: true, client: { select: { name: true } } },
       }),
-      this.prisma.task.findMany({
-        where: {
-          project: { orgId, deletedAt: null },
-          deletedAt: null,
-          OR: [
-            { title: filter },
-            { description: filter },
-            { labels: { has: term } },
-          ],
-        },
-        take: limit,
-        select: {
-          id: true,
-          title: true,
-          projectId: true,
-          project: { select: { name: true } },
-        },
-      }),
+      taskResultsPromise,
       this.prisma.client.findMany({
         where: {
           orgId,

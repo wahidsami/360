@@ -38,6 +38,9 @@ export const ProjectDetails: React.FC = () => {
   const [activity, setActivity] = useState<ActivityLog[]>([]);
   const [files, setFiles] = useState<FileAsset[]>([]);
   const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState(false);
+  const [tasksError, setTasksError] = useState(false);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -197,6 +200,9 @@ export const ProjectDetails: React.FC = () => {
       setActivity([]);
       setFiles([]);
       setMembers([]);
+      setMembersLoading(false);
+      setMembersError(false);
+      setTasksError(false);
       setFindings([]);
       setReports([]);
       setTasks([]);
@@ -308,6 +314,12 @@ export const ProjectDetails: React.FC = () => {
         setClient(c || null);
       });
 
+      const canManageProjectTasks = !!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(user.role);
+      const canReadProjectTasks = !!user && PermissionsService.canReadTasks(user.role);
+      const canReadAssessmentReports = !!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.QA].includes(user.role);
+      setMembersLoading(canManageProjectTasks);
+      setMembersError(false);
+      setTasksError(false);
       const [m, u, e, th, act, fl, mem, fnd, rep, tsk] = await Promise.all([
         api.projects.getMilestones(requestedProjectId).catch(e => { console.error('Milestones failed', e); return []; }),
         api.projects.getUpdates(requestedProjectId).catch(e => { console.error('Updates failed', e); return []; }),
@@ -315,10 +327,10 @@ export const ProjectDetails: React.FC = () => {
         api.projects.getDiscussions(requestedProjectId).catch(e => { console.error('Discussions failed', e); return []; }),
         api.projects.getActivity(requestedProjectId).catch(e => { console.error('Activity failed', e); return []; }),
         api.projects.getFiles(requestedProjectId).catch(e => { console.error('Files failed', e); return []; }),
-        api.projects.getMembers(requestedProjectId).catch(e => { console.error('Members failed', e); return []; }),
+        canManageProjectTasks ? api.projects.getMembers(requestedProjectId).catch(e => { console.error('Members failed', e); setMembersError(true); return []; }) : Promise.resolve([]),
         api.projects.getFindings(requestedProjectId).catch(e => { console.error('Findings failed', e); return []; }),
-        api.projects.getReports(requestedProjectId).catch(e => { console.error('Reports failed', e); return []; }),
-        api.projects.getTasks(requestedProjectId).catch(e => { console.error('Tasks failed', e); return []; })
+        canReadAssessmentReports ? api.projects.getReports(requestedProjectId).catch(e => { console.error('Reports failed', e); return []; }) : Promise.resolve([]),
+        canReadProjectTasks ? api.projects.getTasks(requestedProjectId).catch(e => { console.error('Tasks failed', e); setTasksError(true); return []; }) : Promise.resolve([])
       ]);
       if (requestId !== latestLoadRef.current) return;
 
@@ -334,15 +346,31 @@ export const ProjectDetails: React.FC = () => {
         setReports(rep);
         setTasks(tsk);
       });
+      setMembersLoading(false);
     } catch (error) {
       if (requestId !== latestLoadRef.current) return;
       console.error("Critical error loading project data", error);
     } finally {
       if (requestId === latestLoadRef.current) {
+        setMembersLoading(false);
         setIsLoadingProject(false);
       }
     }
-  }, [projectId]);
+  }, [projectId, user?.role]);
+
+  const retryMembers = async () => {
+    if (!projectId) return;
+    setMembersLoading(true); setMembersError(false);
+    try { setMembers(await api.projects.getMembers(projectId)); }
+    catch { setMembersError(true); }
+    finally { setMembersLoading(false); }
+  };
+  const retryTasks = async () => {
+    if (!projectId || !user || !PermissionsService.canReadTasks(user.role)) return;
+    setTasksError(false);
+    try { setTasks(await api.projects.getTasks(projectId)); }
+    catch { setTasksError(true); }
+  };
 
   const handlePostUpdate = async (update: Partial<ProjectUpdate>) => {
     if (!project) return;
@@ -474,7 +502,7 @@ export const ProjectDetails: React.FC = () => {
   };
 
   // --- Task Handlers ---
-  const handleUpsertTask = async (t: Partial<Task>) => {
+  const handleUpsertTask = async (t: Partial<Task>): Promise<{ refreshFailed?: boolean } | void> => {
     if (!projectId) return;
     if (t.id) {
       // Stripping relational objects and server-only / system fields
@@ -509,12 +537,9 @@ export const ProjectDetails: React.FC = () => {
     } else {
       await api.projects.createTask(projectId, t);
     }
-    const [newTasks, newMilestones] = await Promise.all([
-      api.projects.getTasks(projectId),
-      api.projects.getMilestones(projectId),
-    ]);
-    setTasks(newTasks);
-    setMilestones(newMilestones);
+    try { setTasks(await api.projects.getTasks(projectId)); setTasksError(false); }
+    catch { setTasksError(true); refreshReadiness(); return { refreshFailed: true }; }
+    try { setMilestones(await api.projects.getMilestones(projectId)); } catch { /* Task save already succeeded. */ }
     refreshReadiness();
   };
 
@@ -718,10 +743,16 @@ export const ProjectDetails: React.FC = () => {
               defaultFilter={(user?.role === Role.QA || user?.role === Role.DEV) ? 'my-tasks' : 'all'}
               assessmentTargetUrl={taskFocusId ? (tasks.find((task) => task.id === taskFocusId)?.assessmentTargetUrl || client?.website) : client?.website}
               focusTaskId={taskFocusId}
-              canCreateReports={can(Permission.CREATE_PROJECT_REPORTS)}
+              canCreateReports={!!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.QA].includes(user.role) && can(Permission.CREATE_PROJECT_REPORTS)}
               onCreateReportFromTask={(taskId) => { setInitialReportTaskId(taskId); setActiveTab('reports'); }}
-              canManageTasks={can(Permission.MANAGE_TASKS)}
-              canJoinTeam={!!user && isInternalRole(user.role)}
+              canManageTasks={!!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(user.role)}
+              canUpdateOwnTasks={!!user && [Role.QA, Role.DEV].includes(user.role)}
+              membersLoading={membersLoading}
+              membersError={membersError}
+              onRetryMembers={retryMembers}
+              tasksError={tasksError}
+              onRetryTasks={retryTasks}
+              canJoinTeam={!!user && PermissionsService.canManageTasks(user.role)}
             />}
             {activeTab === 'time' && projectId && <TimeTab projectId={projectId} tasks={tasks} currentUserId={user?.id} />}
             {activeTab === 'timeline' && projectId && <TimelineTab projectId={projectId} tasks={tasks} onRefreshTasks={async () => { if (projectId) { const tsk = await api.projects.getTasks(projectId); setTasks(tsk); refreshReadiness(); } }} />}
