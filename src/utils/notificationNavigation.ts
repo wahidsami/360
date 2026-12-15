@@ -17,7 +17,7 @@ export function getNotificationDestination(notification: Pick<Notification, 'lin
           const notificationTaskId = (notification.entityType || '').toLowerCase() === 'task' && notification.entityId && /^[A-Za-z0-9_-]+$/.test(notification.entityId)
             ? notification.entityId
             : null;
-          const selectedTaskId = taskId || notificationTaskId;
+          const selectedTaskId = notificationTaskId || taskId;
           return `${parsed.pathname}?tab=tasks${selectedTaskId ? `&taskId=${encodeURIComponent(selectedTaskId)}` : ''}`;
         }
         return undefined;

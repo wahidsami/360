@@ -120,6 +120,29 @@ export class ScopeUtils {
         };
     }
 
+    /** QA/DEV may open a minimal project shell when a nondeleted assigned task is the only remaining project link. */
+    static projectScopeWithAssignedTasks(user: UserWithRoles): any {
+        if (user.role !== GlobalRole.QA && user.role !== GlobalRole.DEV) {
+            return { ...this.projectScope(user), deletedAt: null };
+        }
+        return {
+            orgId: user.orgId,
+            deletedAt: null,
+            OR: [
+                this.projectScope(user),
+                { tasks: { some: { assigneeId: user.id, deletedAt: null } } },
+            ],
+        };
+    }
+
+    static assignedTaskProjectScope(user: UserWithRoles): any {
+        return {
+            orgId: user.orgId,
+            deletedAt: null,
+            tasks: { some: { assigneeId: user.id, deletedAt: null } },
+        };
+    }
+
     /**
      * Scope for entities linked to a project (Findings, Tasks, etc.)
      */

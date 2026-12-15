@@ -1,5 +1,7 @@
 import { IsString, IsNotEmpty, IsOptional, IsEnum, IsDateString, IsUUID, IsNumber, IsUrl, ValidateIf } from 'class-validator';
 import { TaskStatus, TaskPriority } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { normalizeAssessmentTargetUrl } from '../assessment-target-url';
 
 export class CreateTaskDto {
     @IsString()
@@ -11,6 +13,7 @@ export class CreateTaskDto {
     description?: string;
 
     @ValidateIf((_object, value) => value !== '' && value !== undefined && value !== null)
+    @Transform(({ value }) => normalizeAssessmentTargetUrl(value))
     @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
     assessmentTargetUrl?: string;
 

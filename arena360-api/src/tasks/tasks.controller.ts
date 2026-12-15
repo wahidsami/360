@@ -15,6 +15,11 @@ export class TasksController {
         return this.tasksService.getMyTasks(req.user);
     }
 
+    @Get('tasks/:id/notification-destination')
+    resolveAssignmentNotification(@Request() req: any, @Param('id') id: string) {
+        return this.tasksService.resolveAssignmentNotification(id, req.user);
+    }
+
     @Get('projects/:projectId/tasks')
     findAll(@Request() req: any, @Param('projectId') projectId: string) {
         return this.tasksService.findAll(projectId, req.user);

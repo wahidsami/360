@@ -1047,7 +1047,9 @@ export const api = {
     getMyTasks: async (): Promise<Task[]> => {
       const tasks = await fetchApi('/tasks/my');
       return (tasks || []).map(normalizeTask);
-    }
+    },
+    resolveAssignmentNotification: async (taskId: string): Promise<{ taskId: string; projectId: string }> =>
+      fetchApi(`/tasks/${encodeURIComponent(taskId)}/notification-destination`),
   },
 
   findings: {

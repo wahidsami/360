@@ -7,6 +7,7 @@ import { Button } from './ui/UIComponents';
 import { useAccessibleOverlay } from '../hooks/useAccessibleOverlay';
 import { useNavigate } from 'react-router-dom';
 import { getNotificationDestination } from '../utils/notificationNavigation';
+import toast from 'react-hot-toast';
 
 interface NotificationsDrawerProps {
   open: boolean;
@@ -53,8 +54,23 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
   };
 
   const handleOpenNotification = async (notification: Notification) => {
-    const destination = getNotificationDestination(notification);
+    const isTaskNotification = (notification.entityType || '').toLowerCase() === 'task';
     if (!notification.readAt) await handleMarkRead(notification.id);
+    let destination = getNotificationDestination(notification);
+    if (isTaskNotification) {
+      if (!notification.entityId || !/^[A-Za-z0-9_-]+$/.test(notification.entityId)) {
+        toast.error(t('task_focus_unavailable'));
+        return;
+      }
+      try {
+        const resolved = await api.tasks.resolveAssignmentNotification(notification.entityId);
+        if (!/^[A-Za-z0-9_-]+$/.test(resolved.projectId) || !/^[A-Za-z0-9_-]+$/.test(resolved.taskId)) throw new Error('Invalid task destination');
+        destination = `/app/projects/${resolved.projectId}?tab=tasks&taskId=${encodeURIComponent(resolved.taskId)}`;
+      } catch {
+        toast.error(t('task_focus_unavailable'));
+        return;
+      }
+    }
     if (destination) {
       onClose();
       navigate(destination);
@@ -110,7 +126,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ open, 
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      {getNotificationDestination(n) ? (
+                      {getNotificationDestination(n) || (n.entityType || '').toLowerCase() === 'task' ? (
                         <button type="button" onClick={() => handleOpenNotification(n)} aria-label={`${t('open_notification')}: ${n.title}`} className="block w-full text-start rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
                           <span className="block font-medium text-slate-200 truncate">{n.title}</span>
                           {n.body && <span className="block text-sm text-slate-400 mt-0.5 line-clamp-2">{n.body}</span>}

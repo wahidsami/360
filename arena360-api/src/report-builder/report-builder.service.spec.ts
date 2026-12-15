@@ -75,6 +75,20 @@ describe('ReportBuilderService', () => {
     }));
   });
 
+  it('prevents QA from accessing a report whose assigned task belongs to a different project', async () => {
+    const qaUser = { ...user, role: 'QA' } as any;
+    prisma.projectReport.findFirst.mockResolvedValue({
+      id: 'report-1', projectId: 'project-2', task: { id: 'task-1', projectId: 'project-1' },
+      status: 'DRAFT', visibility: 'INTERNAL', orgId: 'org-1',
+    });
+
+    await expect((service as any).ensureProjectReportAccess('report-1', qaUser)).rejects.toThrow('Project report not found');
+    expect(prisma.projectReport.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ task: { assigneeId: 'user-1', deletedAt: null } }),
+      include: expect.objectContaining({ task: { select: { id: true, projectId: true, title: true, assessmentTargetUrl: true } } }),
+    }));
+  });
+
   it('rejects AI summary generation when the report has no entries', async () => {
     jest.spyOn(service as any, 'ensureProjectReportAccess').mockResolvedValue({ id: 'report-1', projectId: 'project-1' });
     prisma.projectReportEntry.count.mockResolvedValue(0);

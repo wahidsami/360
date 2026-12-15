@@ -347,7 +347,11 @@ export class ReportBuilderService {
 
   private async ensureProjectAccess(projectId: string, user: UserWithRoles) {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, deletedAt: null, ...ScopeUtils.projectScope(user) },
+      where: {
+        id: projectId,
+        ...(user.role === 'QA' ? ScopeUtils.projectScopeWithAssignedTasks(user) : ScopeUtils.projectScope(user)),
+        deletedAt: null,
+      },
     });
     if (!project) throw new NotFoundException('Project not found');
     return project;
@@ -361,7 +365,7 @@ export class ReportBuilderService {
         id: reportId,
         deletedAt: null,
         orgId: user.orgId,
-        project: ScopeUtils.projectScope(user),
+        project: user.role === 'QA' ? { orgId: user.orgId, deletedAt: null } : ScopeUtils.projectScope(user),
         ...(user.role === 'QA' && { task: { assigneeId: user.id, deletedAt: null } }),
         ...(isClientUser && {
           status: 'PUBLISHED',
@@ -370,13 +374,14 @@ export class ReportBuilderService {
       },
       include: {
         project: true,
-        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
+        task: { select: { id: true, projectId: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
       },
     });
     if (!report) throw new NotFoundException('Project report not found');
+    if (user.role === 'QA' && report.task?.projectId !== report.projectId) throw new NotFoundException('Project report not found');
     if (report.status === 'PUBLISHED' && report.visibility === 'CLIENT') {
       await this.promoteProjectReportAssetsForClient(report.id, report.orgId, report.projectId);
     }
@@ -1072,7 +1077,8 @@ export class ReportBuilderService {
         id: accessibleReport.id,
         deletedAt: null,
         orgId: user.orgId,
-        project: ScopeUtils.projectScope(user),
+        project: user.role === 'QA' ? { orgId: user.orgId, deletedAt: null } : ScopeUtils.projectScope(user),
+        ...(user.role === 'QA' && { task: { projectId: accessibleReport.projectId, assigneeId: user.id, deletedAt: null } }),
       },
       include: {
         project: {
@@ -2287,7 +2293,7 @@ export class ReportBuilderService {
         orgId: user.orgId,
         projectId,
         deletedAt: null,
-        ...(user.role === 'QA' && { task: { assigneeId: user.id, deletedAt: null } }),
+        ...(user.role === 'QA' && { task: { projectId, assigneeId: user.id, deletedAt: null } }),
         template: {
           code: this.canonicalAccessibilityTemplateCode,
           category: 'ACCESSIBILITY',
@@ -2857,7 +2863,7 @@ export class ReportBuilderService {
 
   async listAccessibleProjectReports(user: UserWithRoles) {
     if (user.role === 'DEV') throw new ForbiddenException('Developer accounts cannot access project assessment reports');
-    return this.prisma.projectReport.findMany({
+    const reports = await this.prisma.projectReport.findMany({
       where: {
         orgId: user.orgId,
         deletedAt: null,
@@ -2866,12 +2872,12 @@ export class ReportBuilderService {
           code: this.canonicalAccessibilityTemplateCode,
           category: 'ACCESSIBILITY',
         },
-        project: ScopeUtils.projectScope(user),
+        project: user.role === 'QA' ? { orgId: user.orgId, deletedAt: null } : ScopeUtils.projectScope(user),
       },
       include: {
         project: { select: { id: true, name: true } },
         client: { select: { id: true, name: true } },
-        task: { select: { id: true, title: true, assessmentTargetUrl: true } },
+        task: { select: { id: true, projectId: true, title: true, assessmentTargetUrl: true } },
         template: true,
         templateVersion: true,
         performedBy: { select: { id: true, name: true, email: true, role: true } },
@@ -2884,6 +2890,7 @@ export class ReportBuilderService {
       },
       orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
     });
+    return user.role === 'QA' ? reports.filter((report: any) => report.task?.projectId === report.projectId) : reports;
   }
 
   async getLatestProjectReportExportDownload(reportId: string, user: UserWithRoles) {

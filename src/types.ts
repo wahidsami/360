@@ -443,6 +443,7 @@ export interface Project {
   description?: string;
   tags?: string[];
   workspaceConfig?: ProjectWorkspaceConfig | null;
+  taskLimitedAccess?: boolean;
 }
 
 export type MilestoneStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';

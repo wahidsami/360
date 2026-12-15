@@ -82,10 +82,30 @@ export class ProjectsService {
             where.name = { contains: query.q, mode: 'insensitive' };
         }
 
-        return this.prisma.project.findMany({
+        const projects = await this.prisma.project.findMany({
             where,
             include: { client: true, _count: { select: { tasks: true } } },
         });
+        if (user.role !== GlobalRole.QA && user.role !== GlobalRole.DEV) return projects;
+
+        const existingIds = projects.map((project) => project.id);
+        const assignedWhere: any = { ...ScopeUtils.assignedTaskProjectScope(user), ...(existingIds.length ? { id: { notIn: existingIds } } : {}) };
+        if (query.clientId) assignedWhere.clientId = query.clientId;
+        if (query.status) assignedWhere.status = query.status;
+        if (query.health) assignedWhere.health = query.health;
+        if (query.q) assignedWhere.name = { contains: query.q, mode: 'insensitive' };
+        const assignedProjects = await this.prisma.project.findMany({
+            where: assignedWhere,
+            select: {
+                id: true,
+                name: true,
+                status: true,
+                clientId: true,
+                client: { select: { id: true, name: true } },
+                _count: { select: { tasks: { where: { assigneeId: user.id, deletedAt: null } } } },
+            },
+        });
+        return [...projects, ...assignedProjects];
     }
 
     async findOne(id: string, user: UserWithRoles) {
@@ -97,8 +117,22 @@ export class ProjectsService {
             },
             include: { client: true, members: true, workspaceConfig: true },
         });
-        if (!project) throw new NotFoundException('Project not found');
-        return project;
+        if (project) return { ...project, taskLimitedAccess: false };
+
+        if (user.role === GlobalRole.QA || user.role === GlobalRole.DEV) {
+            const assignedProject = await this.prisma.project.findFirst({
+                where: { id, ...ScopeUtils.assignedTaskProjectScope(user) },
+                select: {
+                    id: true,
+                    name: true,
+                    status: true,
+                    clientId: true,
+                    client: { select: { id: true, name: true } },
+                },
+            });
+            if (assignedProject) return { ...assignedProject, workspaceConfig: null, taskLimitedAccess: true };
+        }
+        throw new NotFoundException('Project not found');
     }
 
     async create(user: UserWithRoles, createDto: any) {

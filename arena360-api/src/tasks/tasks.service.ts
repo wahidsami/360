@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ScopeUtils, UserWithRoles } from '../common/utils/scope.utils';
-import { assertCanManageTasks, assertCanReadTasks, assertCanUpdateTask, taskVisibilityWhere } from '../common/utils/task-access.utils';
+import { assertCanManageTasks, assertCanReadTasks, assertCanUpdateTask, isTaskManager, taskVisibilityWhere } from '../common/utils/task-access.utils';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AutomationService } from '../automation/automation.service';
 import { AutomationTriggerEntity, AutomationTriggerEvent } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service';
 import { SlaService } from '../sla/sla.service';
+import { normalizeAssessmentTargetUrl } from './assessment-target-url';
 
 @Injectable()
 export class TasksService {
@@ -39,7 +40,13 @@ export class TasksService {
         const visibilityWhere = taskVisibilityWhere(user);
         // Verify project exists and user has access
         const project = await this.prisma.project.findFirst({
-            where: { id: projectId, ...ScopeUtils.projectScope(user), deletedAt: null }
+            where: {
+                id: projectId,
+                ...(user.role === 'QA' || user.role === 'DEV'
+                    ? ScopeUtils.projectScopeWithAssignedTasks(user)
+                    : ScopeUtils.projectScope(user)),
+                deletedAt: null,
+            }
         });
         if (!project) throw new NotFoundException('Project not found');
 
@@ -72,6 +79,7 @@ export class TasksService {
         if (!project) throw new NotFoundException('Project not found');
 
         const data: any = { ...dto };
+        data.assessmentTargetUrl = normalizeAssessmentTargetUrl(data.assessmentTargetUrl);
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
         if (data.priority) data.priority = data.priority.toUpperCase().replace(/-/g, '_');
 
@@ -165,7 +173,9 @@ export class TasksService {
             where: {
                 id: taskId,
                 projectId,
-                project: ScopeUtils.projectScope(user),
+                project: user.role === 'QA' || user.role === 'DEV'
+                    ? ScopeUtils.projectScopeWithAssignedTasks(user)
+                    : ScopeUtils.projectScope(user),
                 deletedAt: null
             }
         });
@@ -173,6 +183,7 @@ export class TasksService {
         assertCanUpdateTask(user, task, dto);
 
         const data: any = { ...dto };
+        if (data.assessmentTargetUrl !== undefined) data.assessmentTargetUrl = normalizeAssessmentTargetUrl(data.assessmentTargetUrl);
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
         if (data.priority) data.priority = data.priority.toUpperCase().replace(/-/g, '_');
 
@@ -305,12 +316,29 @@ export class TasksService {
                 assigneeId: user.id,
                 deletedAt: null,
                 project: {
-                    ...ScopeUtils.projectScope(user),
+                    orgId: user.orgId,
                     deletedAt: null,
                 },
             },
             include: { project: { select: { id: true, name: true } } },
         });
+    }
+
+    async resolveAssignmentNotification(taskId: string, user: UserWithRoles) {
+        assertCanReadTasks(user);
+        const taskAccessWhere = isTaskManager(user)
+            ? { project: { ...ScopeUtils.projectScope(user), orgId: user.orgId, deletedAt: null } }
+            : { assigneeId: user.id, project: { orgId: user.orgId, deletedAt: null } };
+        const task = await this.prisma.task.findFirst({
+            where: {
+                id: taskId,
+                deletedAt: null,
+                ...taskAccessWhere,
+            },
+            select: { id: true, projectId: true },
+        });
+        if (!task) throw new NotFoundException('Assigned task is no longer available');
+        return { taskId: task.id, projectId: task.projectId };
     }
 
     // Task dependencies (for Gantt/timeline)

@@ -16,7 +16,7 @@ describe('notification navigation', () => {
   });
 
   it('preserves validated task focus while rejecting arbitrary query parameters', () => {
-    expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks&taskId=t-1', entityId: 't-1', entityType: 'task' }, 'https://arena.test'))
+    expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks&taskId=stale', entityId: 't-1', entityType: 'task' }, 'https://arena.test'))
       .toBe('/app/projects/p-1?tab=tasks&taskId=t-1');
     expect(getNotificationDestination({ linkUrl: '/app/projects/p-1?tab=tasks', entityId: 't-2', entityType: 'task' }, 'https://arena.test'))
       .toBe('/app/projects/p-1?tab=tasks&taskId=t-2');

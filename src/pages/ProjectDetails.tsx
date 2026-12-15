@@ -30,6 +30,7 @@ export const ProjectDetails: React.FC = () => {
   const latestLoadRef = useRef(0);
 
   const [project, setProject] = useState<Project | null>(null);
+  const isTaskLimitedAccess = Boolean(project?.taskLimitedAccess);
   const [client, setClient] = useState<Client | null>(null);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [updates, setUpdates] = useState<ProjectUpdate[]>([]);
@@ -60,6 +61,7 @@ export const ProjectDetails: React.FC = () => {
 
     const isInternalUser = isInternalRole(user.role);
     const roleVisibleTabIds = PermissionsService.getVisibleTabs(user.role)
+      .filter((tabId) => !project?.taskLimitedAccess || ['overview', 'tasks', 'reports'].includes(tabId))
       .filter((tabId): tabId is ProjectTabId => PROJECT_TAB_DEFINITIONS.some((definition) => definition.id === tabId));
 
     const workspaceTabs = Array.isArray(project?.workspaceConfig?.tabsJson)
@@ -135,7 +137,7 @@ export const ProjectDetails: React.FC = () => {
             }
           : fallbackClientWorkspaceConfig,
     });
-  }, [project?.clientId, project?.workspaceConfig, user?.role]);
+  }, [project?.clientId, project?.id, project?.workspaceConfig, project?.taskLimitedAccess, user?.role]);
 
   const tabStateMap = resolvedWorkspace.tabStates;
   const canInteractWithTab = React.useCallback((tabId: ProjectTabId) => tabStateMap[tabId] === 'visible_interactive', [tabStateMap]);
@@ -216,7 +218,7 @@ export const ProjectDetails: React.FC = () => {
   }, [projectId, setContext]);
 
   const loadOverviewMeta = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId || isTaskLimitedAccess) return;
 
     setIsOverviewMetaLoading(true);
     try {
@@ -234,28 +236,28 @@ export const ProjectDetails: React.FC = () => {
     } finally {
       setIsOverviewMetaLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, isTaskLimitedAccess]);
 
   useEffect(() => {
-    if (!projectId || activeTab !== 'overview') return;
+    if (!projectId || !project || isTaskLimitedAccess || activeTab !== 'overview') return;
     if (hasLoadedOverviewMeta && !isOverviewMetaStale) return;
     loadOverviewMeta();
-  }, [projectId, activeTab, hasLoadedOverviewMeta, isOverviewMetaStale, loadOverviewMeta]);
+  }, [projectId, project, isTaskLimitedAccess, activeTab, hasLoadedOverviewMeta, isOverviewMetaStale, loadOverviewMeta]);
 
   // --- Real-time milestone refresh ---
   // Refreshes milestones in the background without disturbing the rest of the page.
   const refreshMilestones = useCallback(async () => {
-    if (!projectId) return;
+    if (!projectId || isTaskLimitedAccess) return;
     try {
       const m = await api.projects.getMilestones(projectId);
       setMilestones(m);
     } catch (e) {
       // Silent fail — no toast, user is not interrupted
     }
-  }, [projectId]);
+  }, [projectId, isTaskLimitedAccess]);
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || isTaskLimitedAccess) return;
     // Poll every 30 seconds
     const poll = setInterval(refreshMilestones, 30_000);
     // Also listen for an instant refresh event fired by other components
@@ -265,10 +267,10 @@ export const ProjectDetails: React.FC = () => {
       clearInterval(poll);
       window.removeEventListener('project:milestone_changed', onMilestoneChange);
     };
-  }, [projectId, refreshMilestones]);
+  }, [projectId, isTaskLimitedAccess, refreshMilestones]);
 
   const refreshReadiness = async () => {
-    if (!projectId) return;
+    if (!projectId || isTaskLimitedAccess) return;
     // Small delay to ensure backend state is committed and processed
     setTimeout(async () => {
       try {
@@ -304,32 +306,35 @@ export const ProjectDetails: React.FC = () => {
         setProject(p);
       });
 
-      const c = await api.clients.get(p.clientId).catch((error) => {
-        console.error('Client failed', error);
-        return null;
-      });
+      const taskLimitedAccess = Boolean(p.taskLimitedAccess);
+      const c = taskLimitedAccess
+        ? (p as any).client || null
+        : await api.clients.get(p.clientId).catch((error) => {
+          console.error('Client failed', error);
+          return null;
+        });
       if (requestId !== latestLoadRef.current) return;
 
       startTransition(() => {
         setClient(c || null);
       });
 
-      const canManageProjectTasks = !!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(user.role);
+      const canManageProjectTasks = !taskLimitedAccess && !!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM].includes(user.role);
       const canReadProjectTasks = !!user && PermissionsService.canReadTasks(user.role);
       const canReadAssessmentReports = !!user && [Role.SUPER_ADMIN, Role.OPS, Role.PM, Role.QA].includes(user.role);
       setMembersLoading(canManageProjectTasks);
       setMembersError(false);
       setTasksError(false);
       const [m, u, e, th, act, fl, mem, fnd, rep, tsk] = await Promise.all([
-        api.projects.getMilestones(requestedProjectId).catch(e => { console.error('Milestones failed', e); return []; }),
-        api.projects.getUpdates(requestedProjectId).catch(e => { console.error('Updates failed', e); return []; }),
-        api.projects.getEnvironments(requestedProjectId).catch(e => { console.error('Environments failed', e); return []; }),
-        api.projects.getDiscussions(requestedProjectId).catch(e => { console.error('Discussions failed', e); return []; }),
-        api.projects.getActivity(requestedProjectId).catch(e => { console.error('Activity failed', e); return []; }),
-        api.projects.getFiles(requestedProjectId).catch(e => { console.error('Files failed', e); return []; }),
+        !taskLimitedAccess ? api.projects.getMilestones(requestedProjectId).catch(e => { console.error('Milestones failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getUpdates(requestedProjectId).catch(e => { console.error('Updates failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getEnvironments(requestedProjectId).catch(e => { console.error('Environments failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getDiscussions(requestedProjectId).catch(e => { console.error('Discussions failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getActivity(requestedProjectId).catch(e => { console.error('Activity failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getFiles(requestedProjectId).catch(e => { console.error('Files failed', e); return []; }) : Promise.resolve([]),
         canManageProjectTasks ? api.projects.getMembers(requestedProjectId).catch(e => { console.error('Members failed', e); setMembersError(true); return []; }) : Promise.resolve([]),
-        api.projects.getFindings(requestedProjectId).catch(e => { console.error('Findings failed', e); return []; }),
-        canReadAssessmentReports ? api.projects.getReports(requestedProjectId).catch(e => { console.error('Reports failed', e); return []; }) : Promise.resolve([]),
+        !taskLimitedAccess ? api.projects.getFindings(requestedProjectId).catch(e => { console.error('Findings failed', e); return []; }) : Promise.resolve([]),
+        canReadAssessmentReports && !taskLimitedAccess ? api.projects.getReports(requestedProjectId).catch(e => { console.error('Reports failed', e); return []; }) : Promise.resolve([]),
         canReadProjectTasks ? api.projects.getTasks(requestedProjectId).catch(e => { console.error('Tasks failed', e); setTasksError(true); return []; }) : Promise.resolve([])
       ]);
       if (requestId !== latestLoadRef.current) return;
