@@ -283,3 +283,36 @@ The extension warnings (`contentscript.js`, `ObjectMultiplex`) should be tested 
 - To identify the origin of Beta Inc duplicates, owner must provide the two assignment row IDs, client/template/version IDs, `assignedAt`, `assignedById`, `isActive`, `isDefault`, and client creation timestamp. Do not delete or deactivate until the intended active/default version is confirmed.
 - To map the runtime error, owner must provide the full DevTools frame with asset URL/line/column and deployed asset hashes as listed in section G.
 - No RAAWI X integration is present or recommended by this audit. This document makes no claim that any production/customer data has been corrected.
+
+## Mission 14 addendum — 2026-12-15
+
+This addendum preserves the original read-only audit and its historical repository/HEAD statements. Mission 14 started from a clean `main` worktree at `ffb53b89399e25b7f0877a31457962da60c3b954`, matching `origin/main`. Changes below are limited to the two verified source fixes and this documentation; no production service or database was accessed.
+
+### Findings disposition
+
+| Original finding | Mission 14 result | Closure status |
+|---|---|---|
+| F-01 / F-02 task save and assignment | A focused test proves a valid same-org client can proceed through project creation and a foreign-org client is rejected before `project.create`. This does not test QA task assignment in a running application. | Open for end-to-end QA acceptance; project/client tenant guard fixed in source. |
+| F-03 task notification navigation | No change. | Open. |
+| F-04 duplicate tool assignments | No production data inspection or mutation. | Open; owner inventory and canonical-row decision required. |
+| F-05 report/task link | The three latest migrations all apply on the disposable database; task link/index/FK and nullable note/profile fields were inspected. | Migration behavior verified locally; user workflow acceptance remains blocked by full schema drift. |
+| F-06 `M is not a function` | Exact `M` error remains untraced. Separately, the discussion socket catch-up path called `api` without importing it; a focused regression test reproduced `ReferenceError: api is not defined`. Added the import and the test now passes. | Distinct source defect fixed. Do not treat it as proof that F-06 is fixed; exact deployed asset URL/hash and complete stack remain required. |
+| F-07 inactive-account access | No change. | Open. |
+| F-08 Finance report visibility | No change; policy remains unresolved. | Owner policy decision required. |
+| F-09 cross-tenant project/client relation | `ProjectsService.create` now requires a non-deleted client in the actor's organization before creating the relation. Test rejects cross-org client and permits same-org client. | Source fix and API test pass; no live tenant acceptance performed. |
+| F-10 Recharts warnings | No confirmed chart defect or source fix. Chart code remains in Dashboard/Analytics. | Open pending route/stack and parent dimensions. |
+| F-11 readiness stale logging | No change. | Existing intentional behavior. |
+| F-12 extension messages | No clean-profile browser run. | Unverified; not attributed to Arena 360. |
+
+### Mission 14 validation record
+
+- Frontend: 26 Vitest files / 115 tests passed; production build passed.
+- API: 13 Jest suites / 39 tests passed; Nest production build passed.
+- Prisma 5.22 schema validation passed. On isolated PostgreSQL 17, all 26 migrations deployed and `migrate status` reported up to date. The three latest migrations were applied and their new nullable fields/task relationship were confirmed.
+- Full database-to-schema comparison failed: the empty-database migration chain leaves substantial pre-existing schema drift (including missing enum types, tables and indexes, and dozens of table alterations). Therefore the Admin → QA → report acceptance run was not performed against this database. No browser E2E suite was available/configured for this run.
+- API tests cover stable evidence-link construction from `FRONTEND_URL` and supported Coolify configuration and enforce report/project visibility before evidence streaming. The deployed configuration value is unknown.
+- `docs/DGA_RELEASE_READINESS.md` records the release decision, validation matrix, limitations and owner dependencies.
+
+### Current disposition
+
+Mission 14 is not release-ready. No commit/push or deployment was made because full schema comparison failed and the required application acceptance remains blocked. The separately reported `M is not a function` issue remains unresolved pending deployed-bundle evidence. See `docs/DGA_RELEASE_READINESS.md` for the owner handoff and migration startup sequence; production migration state remains unknown.

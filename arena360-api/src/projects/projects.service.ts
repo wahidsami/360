@@ -105,6 +105,12 @@ export class ProjectsService {
         if (data.status) data.status = data.status.toUpperCase().replace(/-/g, '_');
         if (data.health) data.health = data.health.toUpperCase().replace(/-/g, '_');
 
+        const client = await this.prisma.client.findFirst({
+            where: { id: data.clientId, orgId: user.orgId, deletedAt: null },
+            select: { id: true },
+        });
+        if (!client) throw new NotFoundException('Client not found');
+
         // strict mapping for Prisma
         const startDate = data.startDate ? new Date(data.startDate) : new Date();
         const endDate = data.deadline ? new Date(data.deadline) : new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
